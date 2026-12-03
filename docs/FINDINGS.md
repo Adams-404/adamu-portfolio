@@ -188,8 +188,7 @@ Nothing is broken; this is polish and content the user still owes or may want.
 - [ ] **Model follow-up.** `sudo3d.glb` at the repo root is the 37 MB original and stays gitignored.
       Re-run the glTF Transform command in `README.md` if it changes. If a future model has eye
       meshes, the tracking code re-activates by itself.
-- [ ] **Social share image.** `index.html` points at `/og.jpg`, which does not exist yet. Generate a
-      1200x630 crop of the hero and add it to `web/public/`.
+- [x] **Social share image.** `web/public/og.jpg` is a 1200x630 crop of the hero.
 - [ ] **Deploy check.** The GitHub Pages workflow runs on push to `main`. Confirm the first deploy
       succeeds and that the custom domain `adamu.me` is set in the repo settings.
 - [ ] **Verify on a real device.** Mobile pullback and the gallery takeover were checked in a
