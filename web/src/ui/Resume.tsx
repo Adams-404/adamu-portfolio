@@ -1,31 +1,22 @@
 import { motion } from 'framer-motion'
-import { ZooopLogo } from './ZooopLogo'
 import { SOCIAL_ICONS } from './SocialIcons'
 import { FOCUS_POINTS } from '../data/focusPoints'
 
 const SOCIAL_LINKS = [
+  { id: 'github', label: 'GitHub', href: 'https://github.com/Adams-404' },
   {
-    id: 'douyin',
-    label: 'Douyin',
-    href: 'https://www.douyin.com/user/MS4wLjABAAAAlmQDgHf0NlbsjrfWENm8LyrIikxSRRq7mzlzQSIStQJkV7Ju52B6A55zw5TUDU5d',
+    id: 'linkedin',
+    label: 'LinkedIn',
+    href: 'https://www.linkedin.com/in/mohammed-aliyu-853a7a254',
   },
-  {
-    id: 'bilibili',
-    label: 'Bilibili',
-    href: 'https://space.bilibili.com/275344092?spm_id_from=333.937.0.0',
-  },
-  {
-    id: 'xiaohongshu',
-    label: 'Xiaohongshu',
-    href: 'https://www.xiaohongshu.com/user/profile/5ceba8c8000000000502fd69',
-  },
+  { id: 'x', label: 'X', href: 'https://x.com/_Adam_Alee' },
+  { id: 'instagram', label: 'Instagram', href: 'https://instagram.com/_adam_alee' },
+  { id: 'email', label: 'Email', href: 'mailto:muhammadadamualiyu33@gmail.com' },
 ]
 
 // Résumé data
 interface ResumeGroup {
   heading?: string
-  logo?: string
-  logoImg?: string
   sub?: string
   link?: string
   items?: string[]
@@ -35,7 +26,7 @@ interface ResumeEntry {
   period: string
   place: string
   role?: string
-  logo?: { src: string; alt: string }
+  link?: string
   points?: string[]
   groups?: ResumeGroup[]
 }
@@ -43,55 +34,38 @@ const RESUME: { title: string; entries: ResumeEntry[] } = {
   title: 'Résumé',
   entries: [
     {
-      period: '2013 – 2017',
-      place: 'Sun Yat-sen University',
-      role: 'B.S. in Software Engineering',
-    },
-    {
-      period: '2017 – 2020',
-      place: 'HOTSAR Studio · Shanghai',
-      role: 'Co-founder',
-      logo: { src: `${import.meta.env.BASE_URL}images/hotsar.jpg`, alt: 'HOTSAR' },
+      period: 'TBD – Present',
+      place: 'BIAS (Basira Institute for Advanced Science)',
+      role: 'Director',
+      link: 'https://bias.science',
       points: [
-        'Co-founder · team of 20+',
-        'Clients: Alibaba brands, Tencent, NetEase, DiDi, China Resources, McDonald’s…',
-        'Work: development / creative direction / animation / team management',
+        'Science and technology institute with three divisions: BIAS Labs, BIAS Studio, BIAS AI',
       ],
     },
     {
-      period: '2020 – 2025',
-      place: 'Bad Printer Studio · Shenzhen',
-      role: 'Founder',
-      logo: { src: `${import.meta.env.BASE_URL}images/bp.png`, alt: 'Bad Printer Studio' },
-      points: [
-        'Founder · team of 14',
-        'Clients: Honor of Kings / Trip.com / ByteDance / Kuaishou / VIVO / Tecno / Xiaomi / IM Motors…',
-        'Work: team management / creative direction / animation / development',
-      ],
+      period: 'TBD – Present',
+      place: 'Evergreeners',
+      role: 'Creator',
+      link: 'https://evergreeners.dev',
+      points: ['Accountability community and academy for developers who want steady progress'],
     },
     {
-      period: '2025 – Now',
-      place: 'Content Creator',
-      groups: [
-        {
-          heading: 'Busy Zheng',
-          logoImg: `${import.meta.env.BASE_URL}images/buzyzheng.png`,
-          sub: 'tech-DIY creator',
-          items: ['120K on Douyin · 87K on Bilibili · 23K on Xiaohongshu'],
-          links: SOCIAL_LINKS,
-        },
-      ],
+      period: 'TBD – July 2026',
+      place: 'Propabridge',
+      role: 'Fullstack and AI Engineer',
+      points: ['Built PropaAI, a WhatsApp-based real estate AI agent for Abuja'],
     },
     {
-      period: '2026 – Now',
-      place: 'Indie Developer',
-      groups: [{ logo: 'zooop', sub: 'AI creation platform', link: 'https://zooop.ai/' }],
+      period: 'TBD – November 2026',
+      place: 'Gombe State University',
+      role: 'B.Sc. Biological Science and Computer Science',
+      points: ['Graduated Nov 2026; largely self-taught in computer science alongside the degree'],
     },
   ],
 }
 
-// Résumé entries map in order to the focus anchors (camera stops) inside the glb.
-// The list is the single source of truth, see data/focusPoints.ts (Scene.tsx reads it too).
+// Résumé entries map in order to the camera stops. The list is the single source of truth,
+// see data/focusPoints.ts (Scene.tsx reads it too).
 const POINT_ORDER = FOCUS_POINTS
 
 const EASE = [0.22, 1, 0.36, 1]
@@ -105,33 +79,17 @@ const itemV = {
 }
 
 function Group({ group }: { group: ResumeGroup }) {
-  const heading =
-    group.logo === 'zooop' ? (
-      <a
-        className="zooop-logo-link"
-        href={group.link}
-        target="_blank"
-        rel="noopener noreferrer"
-        aria-label="ZOOOP"
-      >
-        <ZooopLogo className="zooop-logo" animated />
-      </a>
-    ) : group.link ? (
-      <a className="about-link" href={group.link} target="_blank" rel="noopener noreferrer">
-        {group.heading}
-      </a>
-    ) : (
-      <span>{group.heading}</span>
-    )
+  const heading = group.link ? (
+    <a className="about-link" href={group.link} target="_blank" rel="noopener noreferrer">
+      {group.heading}
+    </a>
+  ) : (
+    <span>{group.heading}</span>
+  )
 
   return (
     <motion.div className="tl-group" variants={itemV}>
       <div className="tl-group-head">
-        {group.logoImg && (
-          <span className="tl-group-logo">
-            <img src={group.logoImg} alt={group.heading || ''} loading="lazy" />
-          </span>
-        )}
         {heading}
         {group.sub && <span className="tl-group-sub">{group.sub}</span>}
       </div>
@@ -177,22 +135,25 @@ function Entry({ entry, index }: { entry: ResumeEntry; index: number }) {
       viewport={{ once: true, margin: '-12% 0px -12% 0px' }}
     >
       <motion.span className="tl-dot" variants={itemV} aria-hidden="true" />
-      {/* The tl-body wrapper holds the text content (the dot stays outside as the
-          timeline marker); it hugs the content height on mobile so it can carry a
-          card background. A plain div (not motion) so framer variants still pass
-          through React context and the leaf elements stay direct stagger children
-          of tl-entry — the entrance animation is identical to the unwrapped version. */}
+      {/* The tl-body wrapper holds the text content (the dot stays outside as the timeline
+          marker); it hugs the content height on mobile so it can carry a card background. */}
       <div className="tl-body">
         <motion.div className="tl-period" variants={itemV}>
           {entry.period}
         </motion.div>
         <motion.div className="tl-head" variants={itemV}>
-          {entry.logo && (
-            <span className="tl-logo-chip">
-              <img src={entry.logo.src} alt={entry.logo.alt} loading="lazy" />
-            </span>
+          {entry.link ? (
+            <a
+              className="tl-place about-link"
+              href={entry.link}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {entry.place}
+            </a>
+          ) : (
+            <h3 className="tl-place">{entry.place}</h3>
           )}
-          <h3 className="tl-place">{entry.place}</h3>
         </motion.div>
         {entry.role && (
           <motion.div className="tl-role" variants={itemV}>
@@ -230,6 +191,42 @@ export default function Resume() {
           <Entry key={i} entry={e} index={i} />
         ))}
       </div>
+
+      <motion.div
+        className="tl-social"
+        initial={{ opacity: 0, y: 24 }}
+        whileInView={{ opacity: 1, y: 0 }}
+        viewport={{ once: true, margin: '-10% 0px' }}
+        transition={{ duration: 0.7, ease: EASE }}
+      >
+        <span className="tl-social-label">Elsewhere</span>
+        <div className="tl-logos">
+          {SOCIAL_LINKS.map((l) => {
+            const Icon = SOCIAL_ICONS[l.id as keyof typeof SOCIAL_ICONS]
+            return (
+              <a
+                key={l.id}
+                className="tl-logo"
+                href={l.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={l.label}
+                title={l.label}
+              >
+                <Icon />
+              </a>
+            )
+          })}
+        </div>
+        <a
+          className="tl-social-site"
+          href="https://adamu.me"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          adamu.me
+        </a>
+      </motion.div>
     </section>
   )
 }

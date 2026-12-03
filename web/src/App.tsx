@@ -21,9 +21,9 @@ function Backdrop() {
 }
 
 const COPY = {
-  title: 'About Sen',
+  title: 'About Adams',
   paragraphs: [
-    "I'm Sen — a creative technologist living where code meets art. I spend my days around coding, creativity, playful interaction & design, and CG work. I love studying and combining skills across different fields — to create, and to explore more possibilities.",
+    'I run BIAS, a science and technology institute, and Evergreeners, accountability for developers who want steady progress. I study biology and write code, and I build software and computational tools that put the two together. Based in Gombe, Nigeria.',
   ],
 }
 
@@ -90,13 +90,10 @@ export default function App() {
     [0, 1],
     ['rgba(8, 11, 18, 0)', 'rgba(8, 11, 18, 0.41)'] // dimming halved (was 0.82)
   )
-  const fogBlur = useTransform(worksProgress, [0, 1], ['blur(0px)', 'blur(10px)'])
   // Scroll darkening: dim the 3D scene once past the hero so résumé text stays readable
   const scrimOpacity = useTransform(scrollY, [0, 520], [0, 0.4])
   // The hero's scroll cue fades out with the same scroll
   const cueOpacity = useTransform(scrollY, [0, 160], [1, 0])
-  // Hero bottom gradient: fades out as soon as scrolling starts
-  const heroGradientOpacity = useTransform(scrollY, [0, 240], [1, 0])
   // Frosted right rail: fades in once in the résumé section (no frosting on the hero)
   const vh = typeof window !== 'undefined' ? window.innerHeight : 800
   const railOpacity = useTransform(scrollY, [vh * 0.5, vh * 1.1], [0, 1])
@@ -127,22 +124,15 @@ export default function App() {
       {/* Scroll darkening overlay */}
       <motion.div className="scrim" style={{ opacity: scrimOpacity }} aria-hidden="true" />
 
-      {/* Fixed works overlay: dimming only (halved), blur left commented out */}
+      {/* Fixed works overlay: subtle dimming while the gallery is on screen */}
       <motion.div
         className="stage-fog"
-        style={{ background: fogBg /* , backdropFilter: fogBlur, WebkitBackdropFilter: fogBlur */ }}
+        style={{ background: fogBg }}
         aria-hidden="true"
       />
 
       {/* Fixed frosted right rail (fades in inside the résumé section) */}
       <motion.div className="glass-rail" style={{ opacity: railOpacity }} aria-hidden="true" />
-
-      {/* Hero bottom gradient, fades out on scroll — commented out for now to preview */}
-      {/* <motion.div
-        className="hero-gradient"
-        style={{ opacity: heroGradientOpacity }}
-        aria-hidden="true"
-      /> */}
 
       {/* Hero decoration: hairline inset frame + four corner marks + corner metadata
           (fades out on scroll) */}
@@ -153,12 +143,12 @@ export default function App() {
         <span className="hero-mark bl">+</span>
         <span className="hero-mark br">+</span>
         <div className="hero-meta hm-tl">
-          <span className="hm-name">Sen Zheng</span>
-          <span>Creative Technologist</span>
+          <span className="hm-name">Adams</span>
+          <span>Engineer &amp; Computational Biologist</span>
         </div>
-        <div className="hero-meta hm-tr">Portfolio — 2026</div>
-        <div className="hero-meta hm-bl">Code · Art · Play</div>
-        <div className="hero-meta hm-right">Based in Shenzhen</div>
+        <div className="hero-meta hm-tr">Portfolio ... 2026</div>
+        <div className="hero-meta hm-bl">Code · Biology · Build</div>
+        <div className="hero-meta hm-right">Based in Gombe</div>
       </motion.div>
 
       {/* Full-screen film grain overlay (multiply blend) */}

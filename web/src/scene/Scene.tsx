@@ -4,21 +4,21 @@ import { useGLTF } from '@react-three/drei'
 import { EffectComposer, Bloom, DepthOfField, SMAA } from '@react-three/postprocessing'
 import * as THREE from 'three'
 import Env from './Env'
-import { FOCUS_POINTS, FRAMES_PER_NODE } from '../data/focusPoints'
+import { FOCUS_POINTS } from '../data/focusPoints'
 
-useGLTF.preload(`${import.meta.env.BASE_URL}models/me.glb`)
+const MODEL_URL = `${import.meta.env.BASE_URL}models/me.glb`
+useGLTF.preload(MODEL_URL)
 
-// Focus anchors (focus-* empties inside the glb), in résumé-entry order; the list is the single source of truth, see data/focusPoints.ts
-const POINTS = FOCUS_POINTS as readonly string[]
-const M = POINTS.length // number of timeline nodes (= résumé entries), derived from the list, never hardcoded
-const RESUME_FRAMES = M * FRAMES_PER_NODE // résumé-section frames: FRAMES_PER_NODE frames per node (node k → frame k·50)
-const WORKS_ENTRANCE = 50 // frames taken by the works "entrance" (the gallery screen sliding up to cover from the bottom)
-const FPS = 24 // all clips share one @24fps timeline; the camera animation's total frames are read from the CameraAction clip at runtime (see totalFrames)
-const NODE_LINE = 0.3 // node "end" reference line: an entry locks to a node once its top reaches this viewport height (30% from the top)
+// Number of timeline nodes (= résumé entries) and a few scroll constants.
+// The camera is procedural: the model has no baked animation, so a stop list drives it.
+const M = FOCUS_POINTS.length
+const NODE_LINE = 0.3 // an entry locks to a node once its top reaches 30% of the viewport
+const DWELL = 0.35 // scroll-to-index remap: pause while passing each node
 
 // Vertical gradient background sphere (wrapping the camera); both end colors are adjustable
 function GradientBackground() {
-  // the glb camera's FOV is very narrow (~23°) so only a band of the gradient is visible; the steepness stretches that band into a full transition
+  // A narrow FOV only sees a band of the gradient; the steepness stretches that band into
+  // a full transition
   const top = '#6f906f'
   const bottom = '#dbd3b5'
   const steep = 1.4
@@ -55,7 +55,8 @@ function GradientBackground() {
           uniform float uSteep;
           varying vec3 vDir;
           void main() {
-            // stretched around the horizon (y=0) by the steepness so the full transition is visible even at a narrow FOV
+            // stretched around the horizon (y=0) by the steepness so the full transition
+            // is visible even at a narrow FOV
             float t = clamp(vDir.y * uSteep * 0.5 + 0.5, 0.0, 1.0);
             gl_FragColor = vec4(mix(uBottom, uTop, t), 1.0);
           }
@@ -104,33 +105,69 @@ function Lights() {
   )
 }
 
-// me.glb: the model + the glb's own camera animation (wiped across 5 scroll segments) + auto focus + eye tracking
+// One camera framing. Distances are multiples of the model's height, `look` is the
+// height fraction the camera aims at, so the rig adapts to any model.
+interface Stop {
+  az: number // azimuth in degrees (0 = straight in front, + turns around the model)
+  el: number // elevation in degrees above the horizon
+  dist: number // camera distance, in model heights
+  x: number // look-at sideways offset, as a fraction of model height (negative = subject right)
+  look: number // look-at height, as a fraction of model height
+  fov: number // vertical field of view
+  bokeh: number // depth-of-field blur strength
+  range: number // in-focus range in world units
+}
+
+// The hero is centred (the About copy sits over the chest); timeline stops push the subject
+// to the left so the right-aligned résumé text never crosses the face.
+const HERO_STOP: Stop = { az: 12, el: 2, dist: 2.35, x: -0.02, look: 0.58, fov: 30, bokeh: 7, range: 0.5 }
+const WORKS_STOP: Stop = { az: 0, el: 4, dist: 4.2, x: 0, look: 0.55, fov: 30, bokeh: 16, range: 0.35 }
+
+// Timeline stops derived from the entry count: a slow pan across the face, closer than the
+// hero, so each résumé entry gets its own framing without any authored anchors.
+const NODE_STOPS: Stop[] = FOCUS_POINTS.map((_, i) => {
+  const t = M > 1 ? i / (M - 1) : 0.5
+  return {
+    az: 20 - 40 * t,
+    el: 3 + 3 * Math.sin(t * Math.PI),
+    dist: 2.9 + 0.2 * Math.sin(t * Math.PI),
+    x: 0.42,
+    look: 0.6 - 0.03 * t,
+    fov: 30,
+    bokeh: 6.5,
+    range: 0.5,
+  }
+})
+
+const STOPS: Stop[] = [HERO_STOP, ...NODE_STOPS, WORKS_STOP]
+
+function lerpStop(out: Stop, a: Stop, b: Stop, t: number) {
+  out.az = THREE.MathUtils.lerp(a.az, b.az, t)
+  out.el = THREE.MathUtils.lerp(a.el, b.el, t)
+  out.dist = THREE.MathUtils.lerp(a.dist, b.dist, t)
+  out.x = THREE.MathUtils.lerp(a.x, b.x, t)
+  out.look = THREE.MathUtils.lerp(a.look, b.look, t)
+  out.fov = THREE.MathUtils.lerp(a.fov, b.fov, t)
+  out.bokeh = THREE.MathUtils.lerp(a.bokeh, b.bokeh, t)
+  out.range = THREE.MathUtils.lerp(a.range, b.range, t)
+  return out
+}
+
+// The character model + the procedural scroll camera, auto focus and (if the model has
+// meshes named *eye*) the eye-follows-cursor effect.
 function Man2({
   focusRef,
-  frameRef,
-  dofBokehRef,
-  dofRangeRef,
+  dofRef,
 }: {
   focusRef: MutableRefObject<THREE.Vector3>
-  frameRef: MutableRefObject<number>
-  dofBokehRef: MutableRefObject<number>
-  dofRangeRef: MutableRefObject<number>
+  dofRef: MutableRefObject<{ bokeh: number; range: number }>
 }) {
-  const posX = 0
-  const posY = 0.4
-  const posZ = -0.7
-  const scale = 2.25
-  const rotationY = 0
-
-  // mobilePullback: how far the mobile camera pulls back along the focus→camera direction (1 = unchanged, 1.2 = 20% farther)
-  // mobileTimelineShift: horizontal camera shift during the mobile "timeline phase", as a fraction of view distance (positive = left, negative = right, 0 = off)
   const cam = {
     damping: 0.1,
-    dwell: 0.35,
     parallax: 4,
     parallaxEase: 0.1,
-    mobilePullback: 1.2,
-    mobileTimelineShift: 0.12,
+    mobilePullback: 1.7,
+    mobileTimelineShift: 0.18,
   }
 
   const eye = {
@@ -141,33 +178,23 @@ function Man2({
     invertX: false,
     invertY: false,
     smooth: 0.44,
-    crossEye: 45,
-    crossRadius: 0.25,
   }
 
   const get = useThree((s) => s.get)
-  const { scene, animations } = useGLTF(`${import.meta.env.BASE_URL}models/me.glb`)
+  const { scene } = useGLTF(MODEL_URL)
 
-  // Clone the model; collect eye objects, focus-anchor objects, the glb's own camera, and each anchor's depth-of-field settings
-  const { model, eyes, points, startPoint, glbCam, focusNode, dof } = useMemo(() => {
+  // Clone the model, frame it from its bounding box (base on the ground plane, centred in
+  // x/z) and pick up any eye meshes. Everything is name/bbox based, so swapping the glb
+  // needs no scene edits.
+  const { model, height, eyes } = useMemo(() => {
     const clone = scene.clone(true)
     const eyes: any[] = []
-    const pmap: Record<string, any> = {}
-    let startPoint: any = null
-    let glbCam: any = null
-    let focusNode: any = null
     clone.traverse((o: any) => {
       if (o.isMesh) {
         o.castShadow = true
         o.receiveShadow = true
       }
-      if (o.isCamera) glbCam = o
-      // hero anchor: accepts the old name focus-start and intro3d's uniform name focus-0
-      if (o.name === 'focus-start' || o.name === 'focus-0') startPoint = o
-      if (o.name === 'focus-works') focusNode = o
-      if (POINTS.includes(o.name)) pmap[o.name] = o
       if (/eye/i.test(o.name)) {
-        // smooth shading: recompute smooth vertex normals + disable flatShading
         if (o.isMesh) {
           o.geometry.computeVertexNormals()
           const mats = Array.isArray(o.material) ? o.material : [o.material]
@@ -179,82 +206,21 @@ function Man2({
         eyes.push({ obj: o, base: o.quaternion.clone(), x: o.position.x })
       }
     })
-    // left/right from local x: leftmost eye sx=-1, rightmost sx=+1, used for the cross-eyed inward rotation direction
+    // left/right from local x: leftmost eye sx=-1, rightmost sx=+1 (cross-eyed effect)
     if (eyes.length > 1) {
       const xs = eyes.map((e) => e.x)
-      const min = Math.min(...xs)
-      const max = Math.max(...xs)
-      const mid = (min + max) / 2
-      eyes.forEach((e) => {
-        e.sx = e.x < mid ? -1 : 1
-      })
+      const mid = (Math.min(...xs) + Math.max(...xs)) / 2
+      eyes.forEach((e) => (e.sx = e.x < mid ? -1 : 1))
     } else {
       eyes.forEach((e) => (e.sx = 0))
     }
-    const pts = POINTS.map((n) => pmap[n] || null)
-    // works anchor: prefer focus-works (older glbs); if absent (intro3d's uniform naming doesn't export it) reuse the last timeline node focus-M.
-    const works = focusNode || pts[pts.length - 1] || null
-    // hero anchor: focus-start / focus-0; if neither exists, fall back to the first timeline node.
-    const start = startPoint || pts[0] || null
-    // Per-anchor depth-of-field params (written to userData/extras by intro3d): dofBokeh blur
-    // strength, dofFocusRange in-focus range, dofEnabled switch (off → effective bokeh counts
-    // as 0). has=false (older glb without these fields) → Post2 uses the original global frame
-    // blend, unchanged.
-    const ud = (o: any): any => o?.userData ?? {}
-    const hasDofParams = [...pts, start, works].some((o) => ud(o).dofBokeh !== undefined)
-    const effBokeh = (o: any): number => (ud(o).dofEnabled === false ? 0 : (ud(o).dofBokeh ?? 0))
-    const effRange = (o: any): number => ud(o).dofFocusRange ?? 0
-    return {
-      model: clone,
-      eyes,
-      points: pts,
-      startPoint: start,
-      glbCam,
-      focusNode: works,
-      dof: {
-        has: hasDofParams,
-        bokeh: pts.map(effBokeh),
-        range: pts.map(effRange),
-        startBokeh: effBokeh(start),
-        startRange: effRange(start),
-        worksBokeh: effBokeh(works),
-        worksRange: effRange(works),
-      },
-    }
+    const box = new THREE.Box3().setFromObject(clone)
+    const size = box.getSize(new THREE.Vector3())
+    const center = box.getCenter(new THREE.Vector3())
+    // Re-centre the model in x/z and put its base on y = 0
+    clone.position.set(-center.x, -box.min.y, -center.z)
+    return { model: clone, height: Math.max(size.y, 1e-3), eyes }
   }, [scene])
-
-  // Total camera-animation frames: read from the CameraAction clip (falling back to the longest
-  // clip / the default résumé + entrance + travel), never hardcoded.
-  // The works frame range is [RESUME_FRAMES, totalFrames], its length set by the glb
-  // (the current me.glb uses 100 frames).
-  const totalFrames = useMemo(() => {
-    const clips: any[] = animations || []
-    const cam = clips.find((c: any) => c.name === 'CameraAction')
-    const clip = cam || (clips.length ? clips.reduce((a, b) => (b.duration > a.duration ? b : a)) : null)
-    return clip ? Math.round(clip.duration * FPS) : RESUME_FRAMES + 2 * WORKS_ENTRANCE
-  }, [animations])
-
-  // Animation mixer: mount every clip (manAction + CameraAction), then set time per frame and wipe with update(0)
-  const mixer = useMemo(() => new THREE.AnimationMixer(model), [model])
-  const actions = useRef<any[]>([])
-  useEffect(() => {
-    if (!animations || animations.length === 0) return
-    mixer.stopAllAction()
-    actions.current = animations.map((clip) => {
-      const a = mixer.clipAction(clip)
-      a.play()
-      a.paused = true
-      return { action: a, duration: clip.duration }
-    })
-    return () => {
-      mixer.stopAllAction()
-      actions.current = []
-    }
-  }, [mixer, animations])
-
-  // Don't switch the active camera (the post-processing CoC cache would keep the old camera's
-  // near/far and blur everything). Instead copy the glb camera's world transform + fov onto the
-  // default camera every frame.
 
   // window-level mouse input (smouse holds the eased value)
   const mouse = useRef({ x: 0, y: 0 })
@@ -268,13 +234,12 @@ function Man2({
     return () => window.removeEventListener('mousemove', onMove)
   }, [])
 
-  // Mobile / touch devices (no cursor to follow): disable eye tracking and keep the eyes at
-  // their default orientation. Detection = coarse pointer or narrow viewport (≤640px, matching
-  // the mobile style breakpoint).
+  // Mobile / touch devices (no cursor to follow): disable eye tracking and keep the eyes
+  // at their default orientation. Detection = coarse pointer or narrow viewport (≤640px,
+  // matching the mobile style breakpoint).
   const isMobile = useRef(
     typeof window !== 'undefined' &&
-      (window.matchMedia?.('(pointer: coarse)').matches === true ||
-        window.innerWidth <= 640)
+      (window.matchMedia?.('(pointer: coarse)').matches === true || window.innerWidth <= 640)
   )
 
   // résumé anchor DOM elements (determine which segment is playing)
@@ -283,48 +248,45 @@ function Man2({
   const galleryEl = useRef<any>(null)
 
   // Reused objects, to avoid per-frame allocation
-  const frameSmooth = useRef(0)
-  const posA = useRef(new THREE.Vector3())
-  const posB = useRef(new THREE.Vector3())
+  const pSmooth = useRef(-1)
+  const stop = useRef<Stop>({ ...STOPS[0] })
 
   const tmpEuler = useRef(new THREE.Euler(0, 0, 0, 'YXZ'))
   const tmpQuat = useRef(new THREE.Quaternion())
   const desiredQuat = useRef(new THREE.Quaternion())
-  const tmpVec = useRef(new THREE.Vector3())
 
-  // For copying the glb camera's world transform
+  const target = useRef(new THREE.Vector3(0, height * HERO_STOP.look, 0))
   const camPos = useRef(new THREE.Vector3())
-  const camQuat = useRef(new THREE.Quaternion())
-  const camScl = useRef(new THREE.Vector3())
   const paraEuler = useRef(new THREE.Euler(0, 0, 0, 'YXZ'))
   const paraQuat = useRef(new THREE.Quaternion())
+  const tmpVec = useRef(new THREE.Vector3())
 
   useFrame((_, dt) => {
     const a = 1 - Math.pow(cam.damping, dt)
 
-    // 1) Compute the continuous index s from the résumé anchors (document coordinates):
-    //    top of page s≈-1, sysu centered s=0, hotsar=1 … zooop=4
+    // 1) Continuous index s from the résumé anchors (document coordinates):
+    //    top of page s≈-1, first entry centred s=0 … last entry s=M-1
     if (!anchorEls.current) {
-      anchorEls.current = POINTS.map((n) => document.querySelector(`[data-point="${n}"]`))
+      anchorEls.current = FOCUS_POINTS.map((n) => document.querySelector(`[data-point="${n}"]`))
     }
     const els = anchorEls.current
-    // Node dwell: remap each scroll segment to pause — near a node s stays constant (dwell),
-    // and the middle of the segment transitions quickly to the next node. Only the scroll→s
-    // rhythm changes; the glb animation is still a linear function of s.
-    const d = THREE.MathUtils.clamp(cam.dwell, 0, 0.49)
+    // Node dwell: pause the scroll→index mapping near a node; only the rhythm changes,
+    // the camera stays a continuous function of s.
+    const d = THREE.MathUtils.clamp(DWELL, 0, 0.49)
     const dwell = (t: number) => {
       if (d <= 0) return t
       if (t < d) return 0
       if (t > 1 - d) return 1
       return THREE.MathUtils.smoothstep((t - d) / (1 - 2 * d), 0, 1)
     }
-    let sTarget = THREE.MathUtils.clamp(frameSmooth.current / FRAMES_PER_NODE - 1, -1, M - 1)
+    let sTarget = -1
     if (els && els.length === M && els.every(Boolean)) {
-      // the reference line sits at NODE_LINE of the viewport; anchors use the entry top (text position, excluding the large bottom padding)
+      // the reference line sits at NODE_LINE of the viewport; anchors use the entry top
+      // (text position, excluding the large bottom padding)
       const refLine = window.scrollY + window.innerHeight * NODE_LINE
       const tops = els.map((el: any) => el.getBoundingClientRect().top + window.scrollY)
       if (refLine <= tops[0]) {
-        // top → sysu fade-in segment: s=-1 at scrollY=0 (frame 0), s=0 when sysu reaches the reference line
+        // hero → first entry: s=-1 at scrollY=0, s=0 when the first entry reaches the line
         const heroScroll = Math.max(1, tops[0] - window.innerHeight * NODE_LINE)
         sTarget = -1 + dwell(THREE.MathUtils.clamp(window.scrollY / heroScroll, 0, 1))
       } else if (refLine >= tops[M - 1]) {
@@ -338,140 +300,93 @@ function Man2({
           }
         }
       }
+    } else {
+      sTarget = THREE.MathUtils.clamp(pSmooth.current, -1, M - 1)
     }
-    // 2) Frame driving: first compute the "target frame" (unified for résumé/works — both sides
-    //    meet at RESUME_FRAMES, so it's continuous), then ease the final frame once, avoiding
-    //    the jump that came from mixing "smoothed s" with a directly-read rectTop.
-    //    Résumé range 0–RESUME_FRAMES (node i→(i+1)·50); works = entrance (screen slides in)
-    //    + first section travel, through the last frame
-    let frameTarget = THREE.MathUtils.clamp((sTarget + 1) * FRAMES_PER_NODE, 0, RESUME_FRAMES)
-    let inWorks = false
+
+    // 2) Works section: the gallery screen slides up over the last stop (45% of the
+    //    remaining travel), then the first section travels in horizontally. p runs from
+    //    -1 (hero) to M (works stop), one unit per stop.
+    let pTarget = sTarget
     if (!galleryEl.current) galleryEl.current = document.querySelector('.wk-gallery')
     if (galleryEl.current) {
       const ih = window.innerHeight
       const rectTop = galleryEl.current.getBoundingClientRect().top
-      const range = Math.max(0, galleryEl.current.offsetHeight - ih)
       if (rectTop < ih) {
-        inWorks = true
-        // entrance end frame (when the works screen fully covers): end of résumé + entrance frames, clamped to the total
-        const entranceEnd = Math.min(RESUME_FRAMES + WORKS_ENTRANCE, totalFrames)
         if (rectTop > 0) {
-          // works screen slides from the bottom (rectTop=ih) to full cover (rectTop=0): the entrance frame range
           const pA = THREE.MathUtils.clamp(1 - rectTop / ih, 0, 1)
-          frameTarget = RESUME_FRAMES + (entranceEnd - RESUME_FRAMES) * pA
+          pTarget = M - 1 + 0.45 * pA
         } else {
-          // pinned: the first section travels in horizontally (one full 100vw screen of travel), entrance end → last frame, then holds on the last frame
-          // vertical scroll maps 1:1 to horizontal travel (px); 100vw of travel = innerWidth px
-          const scrolled = THREE.MathUtils.clamp(-rectTop, 0, range)
-          const pB = THREE.MathUtils.clamp(scrolled / window.innerWidth, 0, 1)
-          frameTarget = entranceEnd + (totalFrames - entranceEnd) * pB
+          // pinned: one full screen of vertical scroll = one screen of horizontal travel
+          const pB = THREE.MathUtils.clamp(-rectTop / Math.max(1, window.innerWidth), 0, 1)
+          pTarget = M - 1 + 0.45 + 0.55 * pB
         }
       }
     }
-    // easing changes with the target frame: normal smoothing ≤RESUME_FRAMES; eased off during the entrance; a=1 after it (tracks the scroll directly, no smoothing)
-    const smoothOff = THREE.MathUtils.smoothstep(frameTarget, RESUME_FRAMES, RESUME_FRAMES + WORKS_ENTRANCE)
+
+    // Ease, but track the pinned works entrance directly so it can't lag the scroll
+    const smoothOff = THREE.MathUtils.smoothstep(pTarget, M - 1, M - 0.55)
     const aEff = THREE.MathUtils.lerp(a, 1, smoothOff)
-    frameSmooth.current += (frameTarget - frameSmooth.current) * aEff
-    const frame = frameSmooth.current
-    // All clips share one timeline: time = frame/FPS, each clamped to its own duration
-    // (shorter clips hold their last frame; the CameraAction clip runs the full totalFrames)
-    if (actions.current.length) {
-      const t = frame / FPS
-      for (const { action: act, duration } of actions.current) {
-        act.time = Math.min(t, duration)
-      }
-      mixer.update(0)
-    }
-    if (frameRef) frameRef.current = frame
+    pSmooth.current += (pTarget - pSmooth.current) * aEff
+    const p = THREE.MathUtils.clamp(pSmooth.current, -1, M)
 
-    // continuous index for focusing in the résumé segment: derived from the smoothed frame so focus stays in sync with the camera
-    const s = THREE.MathUtils.clamp(frame / FRAMES_PER_NODE - 1, -1, M - 1)
+    // 3) Interpolate the camera framing for p and place the camera on a sphere around the
+    //    look-at point. smoothstep makes the camera settle near each stop.
+    const idx = Math.min(Math.floor(p + 1), STOPS.length - 2)
+    const f = THREE.MathUtils.clamp(p + 1 - idx, 0, 1)
+    const st = lerpStop(stop.current, STOPS[idx], STOPS[idx + 1], THREE.MathUtils.smoothstep(f, 0, 1))
 
-    // 3) Auto focus: in the works section follow the glb's focus-works empty; in the résumé
-    //    section interpolate across the focus anchors (world positions are read after
-    //    mixer.update so they match the current frame)
-    if (focusRef) {
-      if (inWorks && focusNode) {
-        focusNode.getWorldPosition(focusRef.current)
-      } else if (s < 0 && startPoint && points[0]) {
-        startPoint.getWorldPosition(posA.current)
-        points[0].getWorldPosition(posB.current)
-        focusRef.current.lerpVectors(posA.current, posB.current, THREE.MathUtils.clamp(s + 1, 0, 1))
-      } else {
-        const sc = THREE.MathUtils.clamp(s, 0, M - 1)
-        const iA = Math.floor(sc)
-        const iB = Math.min(iA + 1, M - 1)
-        const f = sc - iA
-        if (points[iA] && points[iB]) {
-          points[iA].getWorldPosition(posA.current)
-          points[iB].getWorldPosition(posB.current)
-          focusRef.current.lerpVectors(posA.current, posB.current, f)
-        }
-      }
-    }
+    target.current.set(st.x * height, height * st.look, 0)
+    const radius = height * st.dist
+    const phi = THREE.MathUtils.degToRad(90 - st.el)
+    const theta = THREE.MathUtils.degToRad(st.az)
+    camPos.current.setFromSphericalCoords(radius, phi, theta).add(target.current)
 
-    // 3b) Depth of field: when the glb carries per-anchor params (intro3d export), interpolate
-    //     bokeh/focusRange between adjacent anchors along the current index and write them to
-    //     the refs for Post2 to use as-is (faithful to intro3d); without params (older glb)
-    //     write the sentinel -1 → Post2 uses the original global frame blend.
-    if (dofBokehRef && dofRangeRef) {
-      if (!dof.has) {
-        dofBokehRef.current = -1
-      } else {
-        const sample = (arr: number[], sv: number, wv: number): number => {
-          if (inWorks) return wv
-          if (s < 0) return THREE.MathUtils.lerp(sv, arr[0] ?? sv, THREE.MathUtils.clamp(s + 1, 0, 1))
-          const sc = THREE.MathUtils.clamp(s, 0, M - 1)
-          const iA = Math.floor(sc)
-          const iB = Math.min(iA + 1, M - 1)
-          return THREE.MathUtils.lerp(arr[iA] ?? 0, arr[iB] ?? 0, sc - iA)
-        }
-        dofBokehRef.current = sample(dof.bokeh, dof.startBokeh, dof.worksBokeh)
-        // focusRange is converted to world units by the model group's scale (the scene is scaled up by `scale`, so the in-focus range must scale too to match intro3d's look).
-        dofRangeRef.current = sample(dof.range, dof.startRange, dof.worksRange) * scale
-      }
-    }
-
-    // 2b) Copy the glb camera's world transform onto the default camera and add orbital mouse parallax around the focus point (the focus stays fixed on screen)
     const camera: any = get().camera
-    if (glbCam && camera.isPerspectiveCamera) {
-      glbCam.updateWorldMatrix(true, false)
-      glbCam.matrixWorld.decompose(camPos.current, camQuat.current, camScl.current)
-      // mouse easing: approaches the target asymptotically
+    if (camera.isPerspectiveCamera) {
+      camera.position.copy(camPos.current)
+      camera.up.set(0, 1, 0)
+      camera.lookAt(target.current)
+
+      // Orbital mouse parallax around the look-at point: the subject stays put and the
+      // surroundings slide, so the framing never drifts off the face.
       const me = 1 - Math.pow(cam.parallaxEase, dt)
       smouse.current.x += (mouse.current.x - smouse.current.x) * me
       smouse.current.y += (mouse.current.y - smouse.current.y) * me
       const ax = THREE.MathUtils.degToRad(cam.parallax)
       paraEuler.current.set(-smouse.current.y * ax, -smouse.current.x * ax, 0)
       paraQuat.current.setFromEuler(paraEuler.current)
-      // rotate the camera position around the focus + rotate the orientation in step → the focus stays put and parallax happens around it
-      tmpVec.current
-        .copy(camPos.current)
-        .sub(focusRef.current)
-        .applyQuaternion(paraQuat.current)
-      // on mobile pull the whole camera back along focus→camera: the focus stays put on screen, the subject gets smaller and leaves more negative space
-      if (isMobile.current) tmpVec.current.multiplyScalar(cam.mobilePullback)
-      tmpVec.current.add(focusRef.current)
-      camera.position.copy(tmpVec.current)
-      camera.quaternion.multiplyQuaternions(paraQuat.current, camQuat.current)
-      // On mobile, shift the camera left during the "timeline phase" so the subject clears the
-      // full-width copy. Weight: fades in from the hero (s: -0.8→0.3) and out into the works
-      // section with smoothOff → no jump.
-      if (isMobile.current && cam.mobileTimelineShift !== 0) {
-        const tlWeight = THREE.MathUtils.smoothstep(s, -0.8, 0.3) * (1 - smoothOff)
-        if (tlWeight > 0) {
-          // translateX goes along local +X (screen right); negated → camera moves left
-          const dist = camera.position.distanceTo(focusRef.current)
-          camera.translateX(-dist * cam.mobileTimelineShift * tlWeight)
+      tmpVec.current.copy(camera.position).sub(target.current).applyQuaternion(paraQuat.current)
+      camera.position.copy(tmpVec.current).add(target.current)
+      camera.quaternion.multiplyQuaternions(paraQuat.current, camera.quaternion)
+
+      // On mobile pull the camera back along look-at→camera: the subject gets smaller and
+      // leaves more negative space for the full-width copy.
+      if (isMobile.current) {
+        camera.position.sub(target.current).multiplyScalar(cam.mobilePullback).add(target.current)
+        // ...and shift it left during the timeline phase so the bust clears the text
+        if (cam.mobileTimelineShift !== 0) {
+          const tlWeight = THREE.MathUtils.smoothstep(p, -0.8, 0.3) * (1 - smoothOff)
+          if (tlWeight > 0) {
+            const dist = camera.position.distanceTo(target.current)
+            camera.translateX(-dist * cam.mobileTimelineShift * tlWeight)
+          }
         }
       }
-      if (camera.fov !== glbCam.fov) {
-        camera.fov = glbCam.fov
+
+      if (Math.abs(camera.fov - st.fov) > 1e-3) {
+        camera.fov = st.fov
         camera.updateProjectionMatrix()
       }
     }
 
-    // 4) Eye tracking (screen projection with the active camera); skipped on mobile / touch
+    // 4) Auto focus + depth of field for the current stop
+    focusRef.current.copy(target.current)
+    dofRef.current.bokeh = st.bokeh
+    dofRef.current.range = st.range
+
+    // 5) Eye tracking (screen projection with the active camera); skipped on mobile /
+    //    touch and when the model has no eyes
     if (!eye.enabled || eyes.length === 0 || isMobile.current) return
     const sx = eye.invertX ? -1 : 1
     const sy = eye.invertY ? -1 : 1
@@ -488,15 +403,10 @@ function Man2({
 
     const mx = mouse.current.x - ax
     const my = mouse.current.y - ay
-    const yawBase = sx * mx * THREE.MathUtils.degToRad(eye.maxYaw) * eye.gain
+    const yaw = sx * mx * THREE.MathUtils.degToRad(eye.maxYaw) * eye.gain
     const pitch = sy * -my * THREE.MathUtils.degToRad(eye.maxPitch) * eye.gain
 
-    const dist = Math.hypot(mx, my)
-    const convWeight = THREE.MathUtils.clamp(1 - dist / eye.crossRadius, 0, 1)
-    const convRad = THREE.MathUtils.degToRad(eye.crossEye) * convWeight
-
     for (const e of eyes) {
-      const yaw = yawBase - e.sx * convRad
       tmpEuler.current.set(pitch, yaw, 0)
       tmpQuat.current.setFromEuler(tmpEuler.current)
       desiredQuat.current.copy(tmpQuat.current).multiply(e.base)
@@ -505,76 +415,44 @@ function Man2({
   })
 
   return (
-    <group
-      position={[posX, posY, posZ]}
-      rotation={[0, (rotationY * Math.PI) / 180, 0]}
-      scale={scale}
-    >
+    <group>
       <primitive object={model} />
     </group>
   )
 }
 
-// Post-processing: DepthOfField → Bloom → SMAA.
-// The DoF focus follows focusRef every frame (auto focus); between frames 30–220 the in-focus
-// range tightens and the blur increases.
+// Post-processing: DepthOfField → Bloom → SMAA. The DoF focus follows focusRef every
+// frame and the bokeh/in-focus range come from the current camera stop.
 function Post2({
   focusRef,
-  frameRef,
-  dofBokehRef,
-  dofRangeRef,
+  dofRef,
 }: {
   focusRef: MutableRefObject<THREE.Vector3>
-  frameRef: MutableRefObject<number>
-  dofBokehRef: MutableRefObject<number>
-  dofRangeRef: MutableRefObject<number>
+  dofRef: MutableRefObject<{ bokeh: number; range: number }>
 }) {
   const post = {
     bloomIntensity: 0.6,
     bloomThreshold: 0.82,
-    dof: true,
-    startBokeh: 7.4,
-    startRange: 2.0,
-    focusBokeh: 11.0,
-    focusRange: 0.15,
-    startBlendFrame: 48,
-    endBlendFrame: RESUME_FRAMES - 50, // back to the "starting frame" DoF level near the last node (was 250−50=200)
   }
 
-  const dofRef = useRef<any>(null)
+  const dofEffect = useRef<any>(null)
   useFrame(() => {
-    const e = dofRef.current
+    const e = dofEffect.current
     if (!e) return
     if (e.target && focusRef) e.target.copy(focusRef.current)
-    // Weight w=1 uses the "starting frame" level, w=0 the "focus point" level.
-    // Both the start (f→0) and the last node (f→RESUME_FRAMES) use the starting level; the
-    // nodes in between use the focus point level.
-    const f = frameRef ? frameRef.current : 0
-    const wStart = 1 - THREE.MathUtils.smoothstep(f, 0, post.startBlendFrame)
-    const wEnd = THREE.MathUtils.smoothstep(f, post.endBlendFrame, RESUME_FRAMES)
-    const w = Math.max(wStart, wEnd)
-    if (dofBokehRef && dofBokehRef.current >= 0) {
-      // the glb's per-anchor DoF params (intro3d export): used as-is, faithfully reproducing intro3d's blur strength / in-focus range (bokeh=0 turns DoF off at that point).
-      e.bokehScale = dofBokehRef.current
-      if (e.cocMaterial) e.cocMaterial.focusRange = Math.max(1e-4, dofRangeRef ? dofRangeRef.current : post.focusRange)
-    } else {
-      // older glb (no per-anchor params): keep the original global frame blend levels.
-      e.bokehScale = THREE.MathUtils.lerp(post.focusBokeh, post.startBokeh, w)
-      if (e.cocMaterial) e.cocMaterial.focusRange = THREE.MathUtils.lerp(post.focusRange, post.startRange, w)
-    }
+    e.bokehScale = dofRef.current.bokeh
+    if (e.cocMaterial) e.cocMaterial.focusRange = Math.max(1e-4, dofRef.current.range)
   })
 
   return (
     <EffectComposer multisampling={0} stencilBuffer={false} depthBuffer>
-      {(post.dof ? (
-        <DepthOfField
-          ref={dofRef}
-          target={[0, 1.3, 0]}
-          worldFocusRange={post.focusRange}
-          bokehScale={post.focusBokeh}
-          height={480}
-        />
-      ) : null) as any}
+      <DepthOfField
+        ref={dofEffect}
+        target={[0, 1.3, 0]}
+        worldFocusRange={0.5}
+        bokehScale={7}
+        height={480}
+      />
       <Bloom
         mipmapBlur
         intensity={post.bloomIntensity}
@@ -586,23 +464,20 @@ function Post2({
   )
 }
 
-// Scene root: shows me.glb (the camera is driven by the glb animation + scroll)
+// Scene root: the model + the procedural scroll camera
 export default function Scene() {
   const focusRef = useRef(new THREE.Vector3(0, 1.3, 0))
-  const frameRef = useRef(0)
-  // Per-anchor DoF (carried by intro3d-exported glbs): written each frame by Man2, read by Post2. dofBokeh=-1 means no params → Post2 uses the old global blend.
-  const dofBokehRef = useRef(-1)
-  const dofRangeRef = useRef(0.15)
+  const dofRef = useRef({ bokeh: 7, range: 0.5 })
   return (
     <>
       <GradientBackground />
 
       <Suspense fallback={null}>
         <Lights />
-        <Man2 focusRef={focusRef} frameRef={frameRef} dofBokehRef={dofBokehRef} dofRangeRef={dofRangeRef} />
+        <Man2 focusRef={focusRef} dofRef={dofRef} />
       </Suspense>
 
-      <Post2 focusRef={focusRef} frameRef={frameRef} dofBokehRef={dofBokehRef} dofRangeRef={dofRangeRef} />
+      <Post2 focusRef={focusRef} dofRef={dofRef} />
     </>
   )
 }

@@ -292,12 +292,14 @@ canvas {
   max-width: min(660px, 88vw);
   font-family: 'Cormorant Upright', serif;
   font-weight: 500;
-  font-size: clamp(8px, 1.05vw, 16px);
-  line-height: 1.2;
+  font-size: clamp(11px, 1.05vw, 16px);
+  line-height: 1.35;
   color: var(--ink);
+  /* A soft shadow keeps the cream copy legible over the pale gradient and the model */
+  text-shadow: 0 1px 18px rgba(18, 28, 20, 0.55), 0 0 2px rgba(18, 28, 20, 0.35);
 }
 
-/* ZOOOP link inside the body copy: the container is pointer-events:none, so the link re-enables clicks */
+/* Inline link inside body copy: the container is pointer-events:none, so the link re-enables clicks */
 .about-link {
   pointer-events: auto;
   color: inherit;
@@ -355,9 +357,9 @@ canvas {
 }
 
 .tl-entry:last-child {
-  /* Tail space after the last entry (zooop): together with .resume's bottom padding it comes
-     to about 70vh, so when scrolled to the bottom the last entry's top rests at 30vh of the
-     viewport (NODE_LINE) and the animation completes frame 250 */
+  /* Tail space after the last entry: together with .resume's bottom padding it comes to about
+     70vh, so when scrolled to the bottom the last entry's top rests at 30vh of the viewport
+     (NODE_LINE) and the camera settles on its final stop */
   padding-bottom: 38vh;
 }
 
@@ -393,7 +395,7 @@ canvas {
   color: var(--ink);
 }
 
-/* HOTSAR / Bad Printer logos: black line art on a cream card so they stay visible while keeping the brand's original colors */
+/* Entry logos: black line art on a cream card so they stay visible on the dark artwork */
 .tl-logo-chip {
   flex: none;
   display: inline-flex;
@@ -435,7 +437,7 @@ canvas {
 }
 
 .tl-points li::before {
-  content: '—';
+  content: '·';
   position: absolute;
   left: 0;
   color: var(--muted);
@@ -479,6 +481,43 @@ canvas {
   color: var(--muted);
 }
 
+/* Social row at the end of the résumé */
+.tl-social {
+  width: min(480px, 90vw);
+  margin: 6vh 6vw 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.tl-social-label {
+  font-size: 11px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.tl-social .tl-logos {
+  margin-top: 0;
+}
+
+.tl-social-site {
+  pointer-events: auto;
+  margin-left: auto;
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  color: rgba(244, 241, 234, 0.82);
+  text-decoration: none;
+  border-bottom: 1px solid rgba(244, 241, 234, 0.35);
+  transition: color 0.2s ease, border-color 0.2s ease;
+}
+
+.tl-social-site:hover {
+  color: #ffd9b3;
+  border-bottom-color: #ffd9b3;
+}
+
 /* Row of platform logos */
 .tl-logos {
   display: flex;
@@ -510,24 +549,6 @@ canvas {
   border-color: rgba(244, 241, 234, 0.4);
   background: rgba(244, 241, 234, 0.06);
   transform: translateY(-2px);
-}
-
-/* Animated ZOOOP logo */
-.zooop-logo-link {
-  pointer-events: auto;
-  display: inline-flex;
-  color: var(--ink);
-  transition: color 0.2s ease;
-}
-
-.zooop-logo-link:hover {
-  color: #ffd9b3;
-}
-
-.zooop-logo {
-  display: block;
-  height: 20.8px;
-  width: auto;
 }
 
 /* ---------- Top credit small print ---------- */
