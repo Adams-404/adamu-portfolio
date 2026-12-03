@@ -1,0 +1,17 @@
+# Root-level ignores (the front-end app has its own rules in web/.gitignore)
+
+# System / editors
+.DS_Store
+*.log
+
+# Local tools and deploy artifacts (may contain local paths/server details; keep out of git)
+.claude/
+deploy/
+
+# Blender autosaves
+*.blend1
+*.blend2
+
+# Personal 3D source at the repo root — large binary, added to the repo only when you decide
+# to ship your own model (see PERSONALIZE.md)
+/sudo3d.glb

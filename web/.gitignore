@@ -1,0 +1,22 @@
+node_modules
+dist
+dist-ssr
+*.tsbuildinfo
+.DS_Store
+*.local
+.vite
+.playwright-mcp
+*.log
+
+# Work media (videos/large images): heavy and personal, kept out of git.
+# Only the section cover placeholders (public/works/covers/) are kept; put other media
+# here yourself or serve it from a CDN.
+public/works/*
+!public/works/covers/
+
+# Compress script log
+scripts/compress-media.log
+
+# Local tools and deploy artifacts (may contain local paths/server details; keep out of git)
+.claude/
+deploy/
