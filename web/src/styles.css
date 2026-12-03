@@ -864,7 +864,7 @@ canvas {
   border: none;
   border-left: 1px solid var(--line);
   /* Opaque solid fill (no backdrop-filter): no live background blur while travelling, avoiding stutter */
-  background: rgba(13, 17, 25, 0.66);
+  background: rgba(13, 17, 25, 0.82);
   color: var(--ink);
   text-align: left;
 }

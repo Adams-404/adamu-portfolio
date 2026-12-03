@@ -139,35 +139,72 @@ What it changed here:
 
 - The GLB's accessor `min`/`max` for `POSITION` is in glTF space (Y-up conversion applied by the
   exporter), so raw accessor bounds and `Box3.setFromObject` differ. Always frame with `Box3`.
-- `web/public/models/me.glb` (the original author's model) has Chinese material/image names
-  `贴纸1`, `贴纸2` inside the binary. Harmless (nothing looks them up) and irrelevant once replaced.
-- The old `me.glb` is ~? MB with its own textures; replacing it entirely removes that payload.
-- `docs/preview.jpg` is a screenshot of the original author's site (contains their branding) —
-  must be regenerated.
-- Em dashes and the words "full-stack"/"founder" are banned in site copy by the user; the copy
-  already uses "..." instead. Check every string you add.
+- `docs/preview.jpg` was a screenshot of the original author's site; it is now a screenshot of
+  this build.
+- Em dashes and the words "full-stack"/"founder" are banned in site copy by the user; use "..."
+  instead. Check every string you add.
+- Headless Chrome needs Playwright plus `--enable-unsafe-swiftshader`; a plain `--screenshot` run
+  gives a blank image.
+- A screenshot taken 9 s after load can catch the depth of field mid-settle and look blurry. Wait
+  at least 12 s, or move the mouse once, before judging sharpness.
+- The visible "cut" at the bottom of the bust is the flat base of the mesh. It is hidden by
+  framing, not by geometry: keep `look` above `dist * tan(fov / 2)` so the frame bottom sits above
+  `y = 0`.
 
-## 7. Next steps (where to start)
+## 7. Session log: 2026-12-03, personalisation pass
 
-Work is in progress on the **model optimisation + scene rework**. Status:
+Everything in the brief is in place and pushed. What changed after the first personalisation
+commit:
 
-- [x] Inspect `sudo3d.glb` (done, §1)
-- [x] Decide path (b) + optimisation strategy (done, §3)
-- [ ] Optimise the model → `web/public/models/me.glb`
-- [ ] Rewrite `Scene.tsx`: procedural bbox camera, 4 stops, keep DoF/Bloom/gradient/lights
-- [ ] Personalise content (`App.tsx`, `Resume.tsx`, `works.ts`, `focusPoints.ts`, `SocialIcons.tsx`,
-      `index.html`, favicon)
-- [ ] Remove previous owner's assets (`blender/`, `bp.png`, `hotsar.jpg`, `buzyzheng.png`,
-      `works/covers/*`, `ZooopLogo.tsx`, `tutor/stickers/`, Bilibili links)
-- [ ] Update docs (`README.md`, `NOTICE`, `CLAUDE.md`; delete `docs/preview.jpg`, regenerate)
-- [ ] Build + lint + WebGL screenshot verification
-- [ ] Commit, rename repo to `adamu-portfolio`, add `public/CNAME` (`adamu.me`), push (only
-      after the user says so)
+- **Sharpness.** The depth of field was the blur: hero and timeline stops now use `bokeh: 1` and
+  `range: 1.6`, so the portrait is sharp. Works keeps a light `bokeh: 5`. Check a screenshot before
+  raising it again.
+- **Paper texture removed.** The `NoiseOverlay` film grain is commented out in `App.tsx` (the file
+  is still there). It read as a paper texture over the model.
+- **Framing.** The model is framed so its flat base never shows. Stops are `HERO_STOP`
+  (`dist 2.0`, `look 0.63`), four procedural node stops (`dist ~2.3`, `look 0.64`) and
+  `WORKS_STOP` (`dist 2.4`, `look 0.7`, shifted left so the card panel does not cover the face).
+  Mobile pullback is `1.15` and the timeline shift is `0.1`.
+- **Head follows the cursor.** The model has no separate eye meshes, so the whole head leans up to
+  about 5 degrees, pivoting at the neck (`height * 0.32`), with the old eye-mesh code still
+  dormant below it.
+- **More works from GitHub.** Three sections now: Science & AI (CellScope, FastFind360, ARIA, Kasa,
+  Myelin), Platforms (Campus Deal, DevFest Arena, PropaAI, MindBridge), Tools (Linksy, Clearport,
+  GhostLink, Cryo-hypr). Each has a markdown detail page in `web/src/content/works/`.
+- **Assets removed.** `blender/`, `web/public/images/`, `web/public/works/`,
+  `tutor/stickers/`, `web/src/ui/ZooopLogo.tsx` and the old preview are gone.
+- **Docs rewritten.** `README.md`, `NOTICE` and `CLAUDE.md` describe this build, not the original.
+  `package.json` name is `adamu-portfolio`.
+- Repo renamed to `adamu-portfolio`; `web/public/CNAME` is `adamu.me`.
+
+## 8. Where to pick up next
+
+Nothing is broken; this is polish and content the user still owes or may want.
+
+- [ ] **Dates.** The four résumé periods still read `TBD ...`. Replace only the `TBD` part when the
+      user sends start years. Nudge Innovation Hub is not listed yet (waiting on a start date).
+- [ ] **Work links.** CellScope, FastFind360, ARIA, PropaAI, Campus Deal and MindBridge details have
+      no live link yet. Add `link:` in the frontmatter and in `works.ts` when URLs exist.
+- [ ] **Model follow-up.** `sudo3d.glb` at the repo root is the 37 MB original and stays gitignored.
+      Re-run the glTF Transform command in `README.md` if it changes. If a future model has eye
+      meshes, the tracking code re-activates by itself.
+- [ ] **Social share image.** `index.html` points at `/og.jpg`, which does not exist yet. Generate a
+      1200x630 crop of the hero and add it to `web/public/`.
+- [ ] **Deploy check.** The GitHub Pages workflow runs on push to `main`. Confirm the first deploy
+      succeeds and that the custom domain `adamu.me` is set in the repo settings.
+- [ ] **Verify on a real device.** Mobile pullback and the gallery takeover were checked in a
+      390x844 emulation only.
+- [ ] Optional: bring back a very light grain at low opacity if the flat gradient ever feels too
+      clean.
 
 Quick sanity commands:
 
 ```bash
 cd web && npm run typecheck && npm run lint && npm run build
-grep -rn "—" src/ | grep -v node_modules      # em dashes are banned in copy
-grep -rP '[\x{4e00}-\x{9fff}]' src/ | head    # should be empty
+grep -rn "—" src/ ../docs ../README.md ../NOTICE | grep -v node_modules   # em dashes banned
+grep -rP '[\x{4e00}-\x{9fff}]' src/ | head                              # should be empty
 ```
+
+Screenshots from this pass: `/tmp/opencode/shots5/` (desktop) and `/tmp/opencode/m-*.png` (mobile).
+They are temporary; regenerate with `/tmp/opencode/site_shots.py` and
+`/tmp/opencode/mobile_shots.py` while the dev server runs on port 5175.

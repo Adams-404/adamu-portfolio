@@ -52,7 +52,7 @@ const RESUME: { title: string; entries: ResumeEntry[] } = {
     {
       period: 'TBD – July 2026',
       place: 'Propabridge',
-      role: 'Fullstack and AI Engineer',
+      role: 'Software and AI Engineer',
       points: ['Built PropaAI, a WhatsApp-based real estate AI agent for Abuja'],
     },
     {

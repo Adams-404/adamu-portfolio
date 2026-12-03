@@ -1,69 +1,79 @@
 # CLAUDE.md
 
-Conventions for **AI coding assistants** (Claude Code / Cursor / Copilot, etc.) working in this repo. This is a **scroll-driven personal 3D résumé** built on **React Three Fiber + TypeScript**: a fixed 3D background (a character model that reacts to scroll) plus scrollable HTML content in front (About → résumé → works). `README.md` explains the concept and usage for humans; this file adds the collaboration gotchas without repeating it.
+Conventions for AI coding assistants working in this repo. This is the personal 3D résumé of
+Muhammad Adamu Aliyu (Adams): a fixed 3D portrait behind scrollable HTML (About, résumé, works).
+`README.md` explains the project for humans; this file records the gotchas.
 
-## Repo layout (read this first)
+## Layout
 
-The repo has three parts:
+- **[`web/`](web)**: the front-end app. Every code convention here lives inside it.
+- **[`tutor/`](tutor)**: deploy and model tutorials, kept for reference.
+- **[`docs/`](docs)**: brief, build findings and the README preview.
+- **`sudo3d.glb`** sits at the repo root, gitignored. It is the 37 MB original export; the
+  optimised derivative in `web/public/models/me.glb` is what ships.
 
-- **[`web/`](web)** — the front-end app (every code convention in this file lives here).
-- **[`blender/`](blender)** — the 3D scene source `sen.blend` (character + camera animation + focus-anchor empties). The source you edit before exporting the glb.
-- **[`tutor/`](tutor)** — fork-it-yourself tutorials for users (deployment, stickers, …; more coming).
-
-**Every code / asset path below is relative to `web/`** (e.g. `src/App.tsx` means `web/src/App.tsx`), and npm commands run inside `web/`; docs like `LICENSE` / `NOTICE` / `CLAUDE.md` sit at the repo root.
+Paths below are relative to `web/`; npm commands run inside `web/`. Docs like `LICENSE`,
+`NOTICE` and this file sit at the repo root.
 
 ## Commands
 
 ```bash
-cd web             # all front-end commands run inside web/
+cd web
 npm install
-npm run dev        # dev server at http://localhost:5173 (vite)
-npm run build      # type-check + bundle to dist/
-npm run preview    # preview the build output
-npm run typecheck  # type-check only (tsc -b)
-npm run lint       # ESLint (lightweight; `any` in the scene is allowed)
+npm run dev        # http://localhost:5173
+npm run build      # typecheck + bundle to dist/
+npm run preview
+npm run typecheck  # tsc -b
+npm run lint       # ESLint; any in the scene code is allowed
 ```
 
-No tests. Linting is `npm run lint` (lightweight ESLint, `no-explicit-any` disabled to fit the scene code), type-checking is `npm run typecheck`; after editing, verify visually in the browser via `npm run dev`.
+No tests. After changes, verify visually in a browser; headless screenshots need
+`--enable-unsafe-swiftshader`.
 
 ## Architecture
 
-- **Pure front-end SPA**: `index.html` → `src/main.tsx` → `src/App.tsx` (one fixed `<Canvas>` 3D background + a scrollable HTML overlay). No backend, no router.
-- **3D background**: `src/scene/Scene.tsx` — loads `public/models/me.glb` and, using the glb's own camera animation, wipes through it in 5 scroll-driven segments, layering auto-focus depth-of-field and eye-follows-cursor on top. Lighting comes from `src/scene/Env.tsx` (`public/textures/env.hdr` as IBL).
-- **Scroll content**: `Hero` in `App.tsx` (About copy lives in `COPY`) → `src/ui/Resume.tsx` (résumé timeline) → `src/ui/Works.tsx` (works gallery + detail modal).
-- **Overlays**: `LoadingScreen` (masks the screen until the model finishes loading), `NoiseOverlay` (film grain), scroll-darken / frosted right rail / hero decorative frame (all in `App.tsx`).
-- **Global state**: `src/store.ts` (zustand, lightweight).
+- Pure front-end SPA: `index.html` -> `src/main.tsx` -> `src/App.tsx`, one fixed `<Canvas>` plus
+  a scrollable HTML overlay. No backend, no router.
+- 3D: `src/scene/Scene.tsx` loads `public/models/me.glb`, measures its bounding box on load and
+  derives every camera stop from that height. Lighting comes from `src/scene/Env.tsx`
+  (`public/textures/env.hdr` as IBL).
+- Content: `Hero` in `App.tsx` (`COPY`), `src/ui/Resume.tsx` (timeline), `src/ui/Works.tsx`
+  (gallery and detail modal).
+- State: `src/store.ts` (zustand).
+- The film grain overlay (`NoiseOverlay.tsx`) is present but commented out of `App.tsx`; it read
+  as a paper texture over the model. Do not re-enable it without checking the render.
 
-## TypeScript conventions
+## The model
 
-This project is TypeScript (`strict` on). `App` / `ui` / `data` / `store` are fully typed (data shapes and component props are annotated); the imperative Three.js code in `Scene.tsx` (the `traverse` callback, glb camera / eye objects, DOM refs, etc.) is loosened with a few `any`s — follow that style, don't hard-type the 3D internals just to eliminate `any`. Make sure `npm run typecheck` passes after edits.
+The glb is a single static mesh: one node, one mesh, no cameras, no animations, no skin, no
+separate eye meshes. It is 0.85 units tall with its base at `y = 0` and faces `+Z`.
 
-## Scene parameters (look here to change the look)
+- Camera stops are procedural. `HERO_STOP`, `NODE_STOPS` and `WORKS_STOP` in `Scene.tsx` are
+  expressed in model heights: `az`, `el`, `dist`, `x` (sideways look offset) and `look` (look
+  height). The scroll value `p` runs from `-1` at the hero through the stops to the works panel.
+- The camera count follows `FOCUS_POINTS` in `src/data/focusPoints.ts`. Keep it in sync with
+  `Resume.tsx` entries.
+- There are no eye meshes, so cursor tracking leans the whole head a few degrees. The `eye*`
+  lookup code stays in place and activates if a future model has separate eyes.
+- The original file is optimised with glTF Transform: quantise, WebP textures at 2048 px, no
+  simplification, no Draco or meshopt decoder. Result: 37 MB to 1.3 MB. Re-run the command in
+  `README.md` if the source model changes.
 
-Every tunable in the scene (lights, camera, depth-of-field, Bloom, character position, background gradient, etc.) is a **plain constant** at the top of the relevant component in `Scene.tsx` (e.g. `const cam = { damping: 0.1, ... }`, `const top = '#6f906f'`). To change the default look, edit those constant values directly — there is no tweak panel or extra config file.
+## Rendering notes
 
-## Works content system (look here to change content)
+- `<EffectComposer>` order is DepthOfField -> Bloom -> SMAA. Keep that order.
+- Depth of field is intentionally shallow on the face so the render stays sharp. A wider bokeh
+  makes the portrait look blurry; check a screenshot before changing it.
+- `shadows={PCFShadowMap}` on the Canvas; the character casts and receives.
+- `base: './'` in `vite.config.ts`; public assets are joined with `import.meta.env.BASE_URL`.
 
-- **List**: `src/data/works.ts` — section / work titles, meta, tags, external links, and cover mapping (`SECTION_COVERS`). Pure data; `Works.tsx` only renders it.
-- **Detail**: one `src/content/works/<slug>.md` per work (frontmatter + markdown, spec in `src/data/workDocs.ts`), linked via the `slug` on each item in works.ts.
-  - **This repo ships without concrete work details**: `content/works/` has only an `example.md` template (its slug matches no work, so it never renders); opening a detail falls back to a **shared placeholder** (intro text + image/video placeholder + empty jump button, copy in `works.ts`'s `detailPlaceholder / phImageLabel / phButtonLabel`). Drop in a `<slug>.md` following `example.md` to render a full detail.
-- **Media**: put images / videos in `public/works/<slug>/` and reference them from the md with `/works/...` absolute paths. `public/works/` is gitignored by default (only the 4 section `covers/` are kept), see `.gitignore`.
+## Content
 
-## Rendering pipeline notes
-
-- Post-processing is in `Scene.tsx`'s `<EffectComposer>`: order is DepthOfField → Bloom → SMAA; mind the order when changing effects, it affects compositing.
-- Shadows: the `App.tsx` Canvas uses `shadows={PCFShadowMap}`, the character has `castShadow / receiveShadow`; camera motion is driven mainly by me.glb's glb animation + scroll.
-- `base: './'` (`vite.config.ts`): output uses relative paths, deployable to any subdirectory; at runtime public assets are joined with `import.meta.env.BASE_URL`.
-
-## Making it yours after a fork
-
-- Swap the 3D character: replace `public/models/me.glb` (its source is `blender/sen.blend` at the repo root — edit it in Blender and export the glb), or rewrite `Scene.tsx` to use your own scene. The code looks these up in the glb **by object name**; whatever is missing, that feature breaks:
-  - **Camera + camera-animation clip named `CameraAction`** — the scroll-driven camera path (played by wiping frame-by-frame through `useGLTF`'s `animations`). Its total frame count is read at runtime (24fps), not hardcoded.
-  - **`focus-start`** (or `focus-0`) — the hero's starting focus anchor (an empty); both names are accepted.
-  - **The timeline focus anchors** (empties) — one per résumé entry, listed in order in **`src/data/focusPoints.ts`** (`FOCUS_POINTS`, the single source of truth shared by `Scene.tsx` and `Resume.tsx`). The count is dynamic: change the list + `Resume.tsx`'s entries together and everything (node count, frame ranges) adapts. This repo ships `focus-1 / focus-2 / focus-3 / focus-4 / focus-5` (the hero anchor uses `focus-0`).
-  - **`focus-works`** — the works-section focus anchor (an empty); optional — if absent, the works section reuses the last timeline anchor.
-  - **A mesh whose name contains `eye`** — the eyes, used for eye-follows-cursor.
-  - (Note: wind sway was removed, so a mesh named `man` is no longer needed.)
-  - **Camera frame convention** (for authoring the `CameraAction` clip): frame `0` = hero (`focus-start`); frame `50·k` = the k-th timeline node; the **last frame** = works (`focus-works`). So each node is 50 frames apart, and the tail from the last node to the last frame is the works segment (any length).
-- Edit the résumé in `src/ui/Resume.tsx`; works in `src/data/works.ts` + `src/content/works/*.md`; About in `App.tsx`'s `COPY`.
-- Personal content / assets / the character model are copyright of the original author and **not covered by MIT** (see `NOTICE`) — after forking, be sure to replace them with your own.
+- Works list and section covers: `src/data/works.ts`. `SECTION_COVERS` is empty, so each gallery
+  card uses the big-number gradient fallback.
+- Work details: one `src/content/works/<slug>.md` per item, linked by `slug`. The format lives
+  in `src/data/workDocs.ts`.
+- Résumé entries and social links: `src/ui/Resume.tsx`.
+- Copy rules: English only, no em dashes (use "..."), no "full-stack", no "founder" wording, no
+  slogan-style phrasing.
+- Personal content is not covered by MIT; see `NOTICE`.

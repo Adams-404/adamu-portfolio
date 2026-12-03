@@ -120,8 +120,8 @@ interface Stop {
 
 // The hero is centred (the About copy sits over the chest); timeline stops push the subject
 // to the left so the right-aligned résumé text never crosses the face.
-const HERO_STOP: Stop = { az: 12, el: 2, dist: 2.35, x: -0.02, look: 0.58, fov: 30, bokeh: 7, range: 0.5 }
-const WORKS_STOP: Stop = { az: 0, el: 4, dist: 4.2, x: 0, look: 0.55, fov: 30, bokeh: 16, range: 0.35 }
+const HERO_STOP: Stop = { az: 9, el: 2, dist: 2.0, x: -0.02, look: 0.63, fov: 30, bokeh: 1, range: 1.6 }
+const WORKS_STOP: Stop = { az: -6, el: 4, dist: 2.4, x: 0.35, look: 0.7, fov: 30, bokeh: 5, range: 1.0 }
 
 // Timeline stops derived from the entry count: a slow pan across the face, closer than the
 // hero, so each résumé entry gets its own framing without any authored anchors.
@@ -130,12 +130,12 @@ const NODE_STOPS: Stop[] = FOCUS_POINTS.map((_, i) => {
   return {
     az: 20 - 40 * t,
     el: 3 + 3 * Math.sin(t * Math.PI),
-    dist: 2.9 + 0.2 * Math.sin(t * Math.PI),
+    dist: 2.3 + 0.12 * Math.sin(t * Math.PI),
     x: 0.42,
-    look: 0.6 - 0.03 * t,
+    look: 0.64 - 0.03 * t,
     fov: 30,
-    bokeh: 6.5,
-    range: 0.5,
+    bokeh: 1,
+    range: 1.6,
   }
 })
 
@@ -166,8 +166,8 @@ function Man2({
     damping: 0.1,
     parallax: 4,
     parallaxEase: 0.1,
-    mobilePullback: 1.7,
-    mobileTimelineShift: 0.18,
+    mobilePullback: 1.15,
+    mobileTimelineShift: 0.1,
   }
 
   const eye = {
@@ -255,6 +255,7 @@ function Man2({
   const tmpQuat = useRef(new THREE.Quaternion())
   const desiredQuat = useRef(new THREE.Quaternion())
 
+  const head = useRef<any>(null)
   const target = useRef(new THREE.Vector3(0, height * HERO_STOP.look, 0))
   const camPos = useRef(new THREE.Vector3())
   const paraEuler = useRef(new THREE.Euler(0, 0, 0, 'YXZ'))
@@ -385,8 +386,15 @@ function Man2({
     dofRef.current.bokeh = st.bokeh
     dofRef.current.range = st.range
 
-    // 5) Eye tracking (screen projection with the active camera); skipped on mobile /
-    //    touch and when the model has no eyes
+    // 5) The bust follows the cursor. The model is a single static mesh with no separate
+    //    eye meshes, so instead of rotating eyeballs we lean the whole head a few degrees
+    //    toward the pointer (eyes that *are* separate meshes get the full treatment below).
+    if (head.current) {
+      const yawTarget = mouse.current.x * 0.09
+      const pitchTarget = -mouse.current.y * 0.045
+      head.current.rotation.y += (yawTarget - head.current.rotation.y) * (1 - Math.pow(0.9, dt))
+      head.current.rotation.x += (pitchTarget - head.current.rotation.x) * (1 - Math.pow(0.9, dt))
+    }
     if (!eye.enabled || eyes.length === 0 || isMobile.current) return
     const sx = eye.invertX ? -1 : 1
     const sy = eye.invertY ? -1 : 1
@@ -414,9 +422,13 @@ function Man2({
     }
   })
 
+  // The head pivots around the neck, not the base, so a cursor lean turns the head
+  // instead of sliding the whole bust sideways.
   return (
-    <group>
-      <primitive object={model} />
+    <group ref={head} position={[0, height * 0.32, 0]}>
+      <group position={[0, -height * 0.32, 0]}>
+        <primitive object={model} />
+      </group>
     </group>
   )
 }

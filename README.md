@@ -1,4 +1,4 @@
-<h1 align="center">3D Personal Résumé</h1>
+<h1 align="center">Adams ... 3D Résumé</h1>
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/code-MIT-blue.svg?style=flat" alt="License MIT"></a>
@@ -8,213 +8,149 @@
   <img src="https://img.shields.io/badge/Vite-5-646CFF?style=flat&logo=vite&logoColor=white" alt="Vite 5">
 </p>
 
-<p align="center"><b>Scrolling is the camera move. Your résumé, living inside a 3D scene.</b></p>
+<p align="center"><b>Scrolling is the camera move. A résumé that lives inside a 3D scene.</b></p>
 
 <p align="center">
-  <a href="#quick-start">Quick Start</a> |
-  <a href="#make-it-yours">Make It Yours</a> |
-  <a href="#swapping-the-character-model">Swap the Model</a> |
-  <a href="#tutorials">Tutorials</a> |
-  <a href="#deploy">Deploy</a> |
-  <a href="#source-vs-no-code">Source vs No-Code</a>
+  <img src="docs/preview.jpg" alt="The 3D résumé hero: a scroll-driven character model behind the About copy" width="820">
 </p>
 
-<p align="center">
-  <img src="docs/preview.jpg" alt="The 3D résumé hero: a scroll-driven character model behind the foreground About copy" width="800">
-</p>
+The personal site of **Muhammad Adamu Aliyu** (Adams), engineer and computational
+biologist in Gombe, Nigeria. One fixed 3D portrait sits behind scrollable HTML: About, then a
+four-entry résumé, then a horizontal works gallery. The camera is procedural, derived from the
+model's bounding box, so the scroll position pulls the framing from a wide hero to each timeline
+entry and finally to the works panel.
 
-A scroll-driven personal 3D résumé built on **React Three Fiber + TypeScript**: one fixed 3D background (a character model that reacts to scroll) plus scrollable HTML content in front (About → résumé → works). The camera path is the animation baked into the glb — the scrollbar just wipes through its timeline — with auto-focus depth-of-field and eye-follows-cursor layered on top. It's a pure front-end SPA: `npm run build` gives you a static `dist/` that runs anywhere.
+It is a pure front-end SPA: React Three Fiber, TypeScript and Vite. `npm run build` produces a
+static `dist/` that runs on any host.
 
-> **This copy is being personalised.** It was downloaded from someone else's portfolio, so the name, model, résumé, works and branding still belong to the original author. See [`PERSONALIZE.md`](PERSONALIZE.md) for every detail that needs replacing, and [`NOTICE`](NOTICE) for what is not covered by the MIT license.
+Live: **[adamu.me](https://adamu.me)**
 
 ## Quick Start
 
-### Without writing code
-
-Try [intro3d.com](https://intro3d.com): a no-code DIY platform for 3D personal homepages, beginner-friendly, that handles building and deployment in one place. It lacks this project's eye-follows-cursor interaction but is otherwise fairly complete. If you want a similar 3D résumé fast, it's the quicker route; see [Source vs No-Code](#source-vs-no-code) for the trade-offs.
-
-Even on the source route, intro3d doubles as a **visual glb exporter**: skip Blender, arrange the model and camera in the browser, and export the `me.glb` this project needs — see the [intro3d model tutorial](tutor/intro3d-model/intro3d-model.md).
-
-### Running it locally
-
-The whole front-end app lives under [`web/`](web). **Every code / asset path below is relative to `web/`** (e.g. `src/App.tsx` means `web/src/App.tsx`), and npm commands run inside `web/`.
+The app lives under [`web/`](web). Every code and asset path below is relative to `web/`, and
+npm commands run inside `web/`.
 
 ```bash
 cd web
 npm install
-npm run dev        # dev at http://localhost:5173
+npm run dev        # http://localhost:5173
 ```
 
-The rest of the commands:
-
 ```bash
-npm run build      # type-check + bundle, output to dist/
+npm run build      # typecheck + bundle, output to dist/
 npm run preview    # preview the build output
-npm run typecheck  # type-check only (tsc -b)
+npm run typecheck  # tsc -b
 npm run lint       # ESLint
 ```
 
-**Requirements:** Node.js 20+ (ESLint 10 needs it). No backend, no database, no API keys.
+Requirements: Node.js 20+. No backend, database or API keys.
 
-## What You Get
+## What Is Here
 
-- An online résumé that films itself: scroll to an entry and the camera pushes to its anchor
-- Your own character model (export a glb from Blender or intro3d)
-- A works gallery with markdown-authored detail pages
-- Eye-follows-cursor, auto-focus depth-of-field, Bloom, film grain — a full mood pass
-- Free hosting: GitHub Pages / Cloudflare Pages / any static host
-- Deployable to any subdirectory (`base: './'`, fully relative output)
+- Four résumé entries (BIAS, Evergreeners, Propabridge, Gombe State University), each with a
+  camera stop
+- Works gallery in three sections with markdown-authored detail pages
+- Social links: GitHub, LinkedIn, X, Instagram, email
+- A single static glb, 1.3 MB after optimisation, loaded once
+- Procedural camera, so no baked animation clip is needed
+- Head follows the cursor a few degrees, since the model has no separate eye meshes
+- Green and cream palette, warm filmic light, no grain overlay
 
-## Make It Yours
-
-Content and presentation are separated; changing content mostly means editing data files:
-
-| What you want to change | Where |
-| --- | --- |
-| Hero About copy | `COPY` in `src/App.tsx` |
-| Hero corner metadata (name, role, location, year) | the `hero-meta` block in `src/App.tsx` |
-| Page title and language | `web/index.html` |
-| Résumé (education / experience / clients / social links) | `src/ui/Resume.tsx` |
-| Works sections and work list | `src/data/works.ts` |
-| A single work's detail body | `src/content/works/<slug>.md` (frontmatter + markdown; format in `src/data/workDocs.ts`, example in `src/content/works/example.md`) |
-| Number of résumé entries / camera stops | `FOCUS_POINTS` in `src/data/focusPoints.ts` (keep it in sync with `Resume.tsx`'s entries) |
-| Lights / DoF / Bloom / background gradient / character position | **Plain constants** at the top of each component in `src/scene/Scene.tsx` — edit the values directly, no panel and no extra config file |
-| The character model | `public/models/me.glb`, see [Swapping the character model](#swapping-the-character-model) |
-
-Work details use minimal markdown: one `.md` per work, linked via the `slug` on each item in `works.ts`; a work with no matching `.md` falls back to the shared placeholder detail.
-
-## Assets & Media
-
-- **Work details are placeholders by default.** The gallery keeps each section / work **title**, and opening a detail shows a shared placeholder (change `detailPlaceholder / phImageLabel / phButtonLabel` in `works.ts`). To fill one in, write a `src/content/works/<slug>.md` and it renders as a full detail.
-- **`public/works/` is not tracked by git by default** (large and personal, see `.gitignore`) — only the 4 section covers `public/works/covers/*.jpg` are kept; place other media yourself or serve it from a CDN, referenced with `/works/...` absolute paths.
-- Assets in `public/models/`, `public/images/`, `public/textures/`, `public/fonts/` are tracked. Among them the character model, brand logos, and images are personal content (see [`NOTICE`](NOTICE)); fonts / HDR are third-party — check their licenses before reuse.
-- `scripts/compress-media.sh` uses ffmpeg to compress images / videos under `public` in place (max width 1920, H.264 video ~2Mbps), overwriting only when the result is smaller.
-
-## Swapping the Character Model
-
-To use your own character, replace `public/models/me.glb` (its source is [`blender/sen.blend`](blender) at the repo root — edit it in Blender and export a glb over it), or rewrite `src/scene/Scene.tsx` with your own scene. The code looks these up in the glb **by object name**; whatever is missing, that feature breaks:
-
-| The glb needs | What it does | If it's missing |
-| --- | --- | --- |
-| A camera + an animation clip named `CameraAction` | The scroll-driven camera path; its total frame count is read at runtime (24fps), not hardcoded | No camera motion — the whole effect is gone |
-| `focus-start` (or `focus-0`) | The hero's starting focus anchor (an empty); both names accepted | Hero auto-focus stops working |
-| The timeline focus anchors (one empty per résumé entry) | Listed in order in `FOCUS_POINTS` (`src/data/focusPoints.ts`) — the single source of truth shared by `Scene.tsx` and `Resume.tsx`. The count is **dynamic** | That node never pulls focus |
-| `focus-works` | The works-section focus anchor (an empty); optional | Falls back to the last timeline anchor |
-| A mesh whose name contains `eye` | The eyes (eye-follows-cursor) | The eyes stay still |
-
-## How It Works
-
-A pure front-end SPA, no backend and no router: `index.html` → `src/main.tsx` → `src/App.tsx` (one fixed `<Canvas>` 3D background + a scrollable HTML overlay).
-
-- **3D background**: `src/scene/Scene.tsx` loads `public/models/me.glb` and, using the glb's own camera animation, wipes through it in 5 scroll-driven segments, layering auto-focus depth-of-field and eye-follows-cursor on top. Lighting comes from `src/scene/Env.tsx` (`public/textures/env.hdr` as IBL).
-- **Scroll content**: `Hero` (About, inside `App.tsx`) → `src/ui/Resume.tsx` (résumé timeline) → `src/ui/Works.tsx` (works gallery + detail modal).
-- **Overlays**: `LoadingScreen` (masks the screen until the model loads), `NoiseOverlay` (film grain), scroll-darken / frosted right rail / hero decorative frame (all in `App.tsx`).
-- **Post-processing**: the `<EffectComposer>` order is DepthOfField → Bloom → SMAA; mind the order when changing effects, it affects compositing.
-- **Global state**: `src/store.ts` (zustand, lightweight).
-
-The camera lines up with the résumé through `CameraAction`'s **frame convention** (24fps):
-
-```
-frame 0                                                          last frame
-  │        │        │        │        │        │                    │
-focus-0  focus-1  focus-2  focus-3  focus-4  focus-5  ···  ···  focus-works
-hero    ├─50 fr.─┤ timeline nodes sit 50 frames apart      tail = works (any length)
-```
-
-```ts
-// src/data/focusPoints.ts — the single source of truth for entries / camera stops
-export const FOCUS_POINTS = ['focus-1', 'focus-2', 'focus-3', 'focus-4', 'focus-5'] as const
-export const FRAMES_PER_NODE = 50
-```
-
-To add or remove a résumé entry, change `FOCUS_POINTS` + `Resume.tsx`'s entries; the node count and frame ranges are derived automatically.
-
-## Repo Layout
-
-| Directory | Contents |
-| --- | --- |
-| [`web/`](web) | The front-end app (React Three Fiber + TypeScript); every code convention lives here |
-| [`blender/`](blender) | The 3D scene source `sen.blend` (character + camera animation + focus anchors) — what you edit before exporting the glb |
-| [`tutor/`](tutor) | Fork-it-yourself tutorials (deploy, stickers, eyes, intro3d model export) |
-| [`docs/`](docs) | The preview image used by this README |
-| [`CLAUDE.md`](CLAUDE.md) [`AGENTS.md`](AGENTS.md) | Conventions for AI coding assistants |
-| [`LICENSE`](LICENSE) [`NOTICE`](NOTICE) | License & content notice |
-| [`PERSONALIZE.md`](PERSONALIZE.md) | The questionnaire covering everything needed to make this project yours |
-
-Inside `web/`:
+## Structure
 
 ```
 web/
   src/
-    App.tsx              Canvas + scroll-content assembly, hero About, loading/overlays
+    App.tsx              canvas + scroll content, hero copy, overlays
     main.tsx             entry
-    store.ts             global interaction state (zustand)
+    store.ts             small interaction store (zustand)
     data/
-      works.ts           works sections / work list (the works data source)
-      workDocs.ts        build-time inlining of content/works/*.md + frontmatter parsing
-      focusPoints.ts     timeline focus-anchor list (source of truth for entry count)
-    content/works/       work-detail markdown; includes an example.md template
+      works.ts           works sections and work list
+      workDocs.ts        build-time inlining of content/works/*.md
+      focusPoints.ts     camera stop names, shared by Scene and Resume
+    content/works/       one markdown file per work
     scene/
-      Scene.tsx          3D scene: me.glb character + glb camera animation + scroll / eye-follow
-      Env.tsx            env.hdr environment lighting (IBL)
+      Scene.tsx          model, procedural camera, lighting, post-processing
+      Env.tsx            env.hdr environment lighting
     ui/
-      Resume.tsx         résumé timeline (holds personal data)
-      Works.tsx          works gallery + detail modal
-      LoadingScreen.tsx / NoiseOverlay.tsx / SocialIcons.tsx / ZooopLogo.tsx
+      Resume.tsx         timeline and personal data
+      Works.tsx          gallery and detail modal
+      SocialIcons.tsx    drawn icons
+      LoadingScreen.tsx
   public/
-    models/  fonts/  images/  textures/   static assets
-  scripts/compress-media.sh                media compression script (ffmpeg, in place)
+    models/me.glb        the optimised portrait
+    textures/env.hdr     image-based lighting
+    fonts/               local display faces
+    favicon.svg          A monogram
+    CNAME                adamu.me
+  scripts/compress-media.sh
 ```
 
-## Tutorials
+## Content
 
-Step-by-step guides written for users (who may not code), all under [`tutor/`](tutor):
-
-| Tutorial | What it covers |
+| What | Where |
 | --- | --- |
-| [① Deploy to GitHub Pages](tutor/deploy/1-deploy-to-github-pages.md) | Publish for free at `your-name.github.io/your-repo/`, all point-and-click |
-| [② Deploy to Cloudflare Pages](tutor/deploy/2-deploy-to-cloudflare-pages.md) | Free for private repos too, global CDN, easier custom domains |
-| [Prep your model in intro3d](tutor/intro3d-model/intro3d-model.md) | Skip Blender — arrange model and camera in the browser and export `me.glb` (with video) |
-| [Eye-follows-cursor](tutor/eye-tracking/eye-tracking.md) | How the eyes track the mouse, and how to wire it up for your own model (with video) |
-| [AI sticker packs](tutor/stickers/stickers.md) | Batch-generate transparent stickers with AI for the face / scene / web |
+| Hero copy | `COPY` in `src/App.tsx` |
+| Corner metadata (name, role, year, location) | the `hero-meta` block in `src/App.tsx` |
+| Page title and meta | `web/index.html` |
+| Résumé entries and social links | `src/ui/Resume.tsx` |
+| Works sections and items | `src/data/works.ts` |
+| A work's detail body | `src/content/works/<slug>.md` |
+| Camera framing per stop | `HERO_STOP`, `NODE_STOPS` and `WORKS_STOP` in `src/scene/Scene.tsx` |
+
+The number of camera stops follows `FOCUS_POINTS` in `src/data/focusPoints.ts`. Keep it in sync
+with the entries in `Resume.tsx`.
+
+## The Model and the Camera
+
+`web/public/models/me.glb` is a single static mesh: one node, one mesh, no cameras, no
+animations, no skin, no separate eye meshes. It is a bust, 0.85 units tall with its base at
+`y = 0`, facing `+Z`. Three 4K PNG textures made the original 37 MB, so it was rebuilt with
+[glTF Transform](https://gltf-transform.dev/):
+
+```bash
+npx @gltf-transform/cli optimize sudo3d.glb out.glb \
+  --compress quantize --texture-compress webp --texture-size 2048 --simplify false
+```
+
+That brings it to 1.3 MB. Textures dominate the download, so quantisation plus WebP does the
+work; no Draco or meshopt decoder is wired up.
+
+Because the file has no baked camera, `Scene.tsx` computes the shots. The model is measured once
+on load (bounding box, height, centre), and each stop is expressed relative to that height:
+azimuth, elevation, distance in model heights, a sideways look offset and a look height. The
+scroll position `p` runs from `-1` at the hero through the four stops to the works section, and
+each value is damped before it reaches the camera. Mobile adds a pullback and a small sideways
+shift so the portrait stays clear of the text.
+
+Post-processing is depth of field, bloom and SMAA. The depth of field is deliberately shallow on
+the face and wide elsewhere, which keeps the portrait sharp at every stop.
 
 ## Deploy
 
 ```bash
 cd web
-npm run build    # → dist/
+npm run build      # -> dist/
 ```
 
-`vite.config.ts` sets `base: './'`, so output uses relative paths — `dist/` opens by double-click and can live in any subdirectory (e.g. `example.com/portfolio/`). At runtime public assets are joined with `import.meta.env.BASE_URL`. Deploying is just uploading `dist/` to any static host (GitHub Pages / Cloudflare Pages / Netlify / Vercel / object storage / your own server). The repo ships [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml), so pushing to `main` publishes to GitHub Pages automatically.
+`vite.config.ts` sets `base: './'`, so the output uses relative paths and can live in any
+subdirectory. `.github/workflows/deploy.yml` builds `web/` and publishes it to GitHub Pages on
+every push to `main`. `web/public/CNAME` points the site at `adamu.me`.
 
-## Source vs No-Code
+## Docs
 
-This project and [intro3d.com](https://intro3d.com) are two ends of the same idea. To get online fast, start with intro3d; for full control and deep customization, use this source (they also combine well: export the glb from intro3d, then customize in code).
+- [`docs/BRIEF.md`](docs/BRIEF.md): the content brief this build follows
+- [`docs/FINDINGS.md`](docs/FINDINGS.md): model inspection, codebase notes and web research
+- [`PERSONALIZE.md`](PERSONALIZE.md): the original questionnaire, kept as a record
+- [`CLAUDE.md`](CLAUDE.md) / [`AGENTS.md`](AGENTS.md): conventions for AI coding assistants
 
-|  | **This project (source)** | **intro3d (no-code)** |
-| --- | --- | --- |
-| Getting started | Needs some front-end / CLI comfort | Click around in a browser, beginner-friendly |
-| Customization | Everything — scene, post-processing, interactions, structure | Whatever the platform exposes |
-| Eye-follows-cursor | ✅ | ❌ |
-| 3D model | Make it in Blender or export from intro3d | Handled visually in the platform |
-| Deployment | Upload `dist/` to any static host yourself | Hosted for you |
-| License | Code MIT (personal content excluded, see `NOTICE`) | Platform terms of service |
+## Tech
 
-## Why This Project?
+React 18, TypeScript, @react-three/fiber, @react-three/drei, @react-three/postprocessing, three,
+framer-motion, zustand, Vite.
 
-- **Scroll is the camera move:** the camera path is animation baked into the glb, and the scrollbar just wipes its timeline — easier to tune and swap than hand-written camera interpolation.
-- **Data-driven:** changing content means editing data files (`Resume.tsx` / `works.ts` / `*.md` / `COPY`), never the 3D code.
-- **Dynamic node count:** the number of résumé entries isn't hardcoded — add one to `FOCUS_POINTS` and nodes plus frame ranges adapt.
-- **Parameters are just constants:** every tunable is a plain constant at the top of a component; there is no hidden config layer.
-- **Fully static:** no backend, no router, no API keys — `dist/` runs anywhere, including inside a subdirectory.
-- **Agent-friendly:** [`CLAUDE.md`](CLAUDE.md) / [`AGENTS.md`](AGENTS.md) already spell out the conventions, so Claude Code / Cursor stay on the rails.
+## License
 
-## Tech Stack
-
-React 18 · TypeScript · @react-three/fiber · @react-three/drei · @react-three/postprocessing · three · framer-motion · zustand · Vite
-
-## License & Copyright
-
-- **Code:** [MIT](LICENSE).
-- **Personal content and assets:** all rights reserved by the original author, **not covered by MIT** — see [`NOTICE`](NOTICE). Replace the name, model, résumé, works, and logos with your own (see [`PERSONALIZE.md`](PERSONALIZE.md)).
-- **Third-party assets** (fonts / HDR): check their original licenses before redistributing.
+Code is [MIT](LICENSE). Personal content (name, likeness, résumé, work write-ups, social links,
+portrait) is not covered by MIT; see [`NOTICE`](NOTICE). Third-party assets such as the HDR
+environment keep their own licenses.
