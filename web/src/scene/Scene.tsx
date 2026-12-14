@@ -4,7 +4,10 @@ import { useGLTF } from '@react-three/drei'
 import { EffectComposer, Bloom, DepthOfField, SMAA } from '@react-three/postprocessing'
 import * as THREE from 'three'
 import Env from './Env'
+import Eyes from './Eyes'
+import Sparkles from './Sparkles'
 import { FOCUS_POINTS } from '../data/focusPoints'
+import { useStore } from '../store'
 
 const MODEL_URL = `${import.meta.env.BASE_URL}models/me.glb`
 useGLTF.preload(MODEL_URL)
@@ -256,13 +259,17 @@ function Man2({
   const desiredQuat = useRef(new THREE.Quaternion())
 
   const head = useRef<any>(null)
+  const body = useRef<any>(null)
+  // Idle life: small, quick gaze shifts plus a breathing rise, so the bust never reads
+  // as a frozen statue even when the pointer is still.
+  const saccade = useRef({ yaw: 0, pitch: 0, nextYaw: 0, nextPitch: 0, at: 0 })
   const target = useRef(new THREE.Vector3(0, height * HERO_STOP.look, 0))
   const camPos = useRef(new THREE.Vector3())
   const paraEuler = useRef(new THREE.Euler(0, 0, 0, 'YXZ'))
   const paraQuat = useRef(new THREE.Quaternion())
   const tmpVec = useRef(new THREE.Vector3())
 
-  useFrame((_, dt) => {
+  useFrame((state, dt) => {
     const a = 1 - Math.pow(cam.damping, dt)
 
     // 1) Continuous index s from the résumé anchors (document coordinates):
@@ -387,13 +394,43 @@ function Man2({
     dofRef.current.range = st.range
 
     // 5) The bust follows the cursor. The model is a single static mesh with no separate
-    //    eye meshes, so instead of rotating eyeballs we lean the whole head a few degrees
-    //    toward the pointer (eyes that *are* separate meshes get the full treatment below).
+    //    eye meshes, so instead of rotating eyeballs we lean the whole head toward the
+    //    pointer. On top of that the head keeps a slow idle sway, micro-saccades (quick
+    //    small gaze jumps) and a breathing rise, and a hovered sticker pulls the gaze.
+    const now = state.clock.elapsedTime
     if (head.current) {
-      const yawTarget = mouse.current.x * 0.09
-      const pitchTarget = -mouse.current.y * 0.045
-      head.current.rotation.y += (yawTarget - head.current.rotation.y) * (1 - Math.pow(0.9, dt))
-      head.current.rotation.x += (pitchTarget - head.current.rotation.x) * (1 - Math.pow(0.9, dt))
+      const s = saccade.current
+      if (now > s.at) {
+        s.at = now + 0.9 + Math.random() * 2.6
+        s.nextYaw = (Math.random() - 0.5) * 0.05
+        s.nextPitch = (Math.random() - 0.5) * 0.03
+      }
+      // saccades snap in about a tenth of a second, then hold
+      const snap = 1 - Math.pow(0.0004, dt)
+      s.yaw += (s.nextYaw - s.yaw) * snap
+      s.pitch += (s.nextPitch - s.pitch) * snap
+
+      let yawTarget = mouse.current.x * 0.07 + s.yaw + Math.sin(now * 0.31) * 0.008
+      let pitchTarget = -mouse.current.y * 0.038 + s.pitch + Math.cos(now * 0.23) * 0.006
+
+      // A sticker being hovered takes most of the attention: the character looks at it
+      // (gaze arrives as viewport-normalised coordinates from the UI layer).
+      const gaze = useStore.getState().gaze
+      if (gaze) {
+        yawTarget = yawTarget * 0.3 + gaze.x * 0.16
+        pitchTarget = pitchTarget * 0.3 - gaze.y * 0.1
+      }
+
+      const lean = 1 - Math.pow(0.88, dt)
+      head.current.rotation.y += (yawTarget - head.current.rotation.y) * lean
+      head.current.rotation.x += (pitchTarget - head.current.rotation.x) * lean
+    }
+
+    // Breathing: the bust rises a few millimetres and settles, with a slow weight shift
+    if (body.current) {
+      const breath = Math.sin(now * 1.05) * 0.5 + 0.5
+      body.current.scale.set(1, 1 + breath * 0.004, 1)
+      body.current.position.x = Math.sin(now * 0.47) * 0.0015
     }
     if (!eye.enabled || eyes.length === 0 || isMobile.current) return
     const sx = eye.invertX ? -1 : 1
@@ -425,11 +462,15 @@ function Man2({
   // The head pivots around the neck, not the base, so a cursor lean turns the head
   // instead of sliding the whole bust sideways.
   return (
-    <group ref={head} position={[0, height * 0.32, 0]}>
-      <group position={[0, -height * 0.32, 0]}>
-        <primitive object={model} />
+    <>
+      <Sparkles height={height} />
+      <group ref={head} position={[0, height * 0.32, 0]}>
+        <group ref={body} position={[0, -height * 0.32, 0]}>
+          <primitive object={model} />
+          <Eyes />
+        </group>
       </group>
-    </group>
+    </>
   )
 }
 

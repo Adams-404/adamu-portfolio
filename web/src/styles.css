@@ -1510,3 +1510,193 @@ canvas {
     font-size: 11.5px;
   }
 }
+
+/* ---------- Hero stickers + pointer sparkles ---------- */
+/* Pinned notes around the character. The layer sits above the content so the buttons
+   are hittable, but nothing in it intercepts the pointer except the stickers. */
+.sticker-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 11;
+  pointer-events: none;
+  font-family: 'Helvetica Neue', system-ui, sans-serif;
+}
+
+.sticker {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  max-width: 190px;
+  margin: 0;
+  padding: 9px 13px 10px;
+  border: 1px solid rgba(22, 32, 43, 0.16);
+  border-radius: 9px;
+  background: linear-gradient(160deg, #fbf7ec 0%, #f2ecdd 100%);
+  color: #17222c;
+  font: inherit;
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  text-align: left;
+  cursor: pointer;
+  pointer-events: auto;
+  -webkit-tap-highlight-color: transparent;
+  box-shadow:
+    0 6px 18px rgba(8, 12, 18, 0.3),
+    inset 0 1px 0 rgba(255, 255, 255, 0.75);
+  transition:
+    scale 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.35s ease,
+    transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: stickerFloat 7.5s ease-in-out infinite;
+}
+
+/* strip of tape along the top edge */
+.sticker::before {
+  content: '';
+  position: absolute;
+  top: -7px;
+  left: 50%;
+  width: 42px;
+  height: 12px;
+  margin-left: -21px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.46);
+  box-shadow:
+    0 1px 3px rgba(8, 12, 18, 0.14),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.35);
+  transform: rotate(-2.5deg);
+}
+
+.sticker-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: 'Mansalva', 'Cormorant Upright', cursive;
+  font-size: 16px;
+  font-weight: 400;
+  letter-spacing: 0.01em;
+  text-transform: none;
+  white-space: nowrap;
+}
+
+.sticker-dot {
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--accent, #ffcf9e);
+  box-shadow: 0 0 0 2px rgba(23, 34, 44, 0.09);
+}
+
+.sticker-note {
+  display: block;
+  max-width: 215px;
+  max-height: 0;
+  overflow: hidden;
+  opacity: 0;
+  font-family: 'Cormorant Upright', Georgia, serif;
+  font-size: 13.5px;
+  letter-spacing: 0.01em;
+  line-height: 1.45;
+  text-transform: none;
+  color: rgba(23, 34, 44, 0.8);
+  transition:
+    max-height 0.4s ease,
+    opacity 0.3s ease,
+    margin-top 0.3s ease;
+}
+
+.sticker.is-open {
+  z-index: 2;
+}
+
+.sticker.is-open .sticker-note {
+  max-height: 130px;
+  margin-top: 7px;
+  opacity: 1;
+}
+
+.sticker:hover,
+.sticker:focus-visible {
+  scale: 1.06;
+  box-shadow:
+    0 14px 34px rgba(8, 12, 18, 0.36),
+    0 0 0 3px var(--accent, #ffcf9e),
+    inset 0 1px 0 rgba(255, 255, 255, 0.75);
+}
+
+.sticker:focus-visible {
+  outline: none;
+}
+
+/* A slow float: `translate` is animated so it composes with the inline rotate without
+   fighting it, and staggered delays keep the group from bobbing in unison. */
+@keyframes stickerFloat {
+  0%,
+  100% {
+    translate: 0 -2px;
+  }
+  50% {
+    translate: 0 5px;
+  }
+}
+
+/* Pointer sparks: one element per spark, animated and removed outside React */
+.sparkle-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.sparkle {
+  position: absolute;
+  background: #ffe9c9;
+  clip-path: polygon(
+    50% 0%,
+    61% 39%,
+    100% 50%,
+    61% 61%,
+    50% 100%,
+    39% 61%,
+    0% 50%,
+    39% 39%
+  );
+  filter: drop-shadow(0 0 6px rgba(255, 216, 160, 0.8));
+  will-change: transform, opacity;
+}
+
+/* Narrow screens: the stickers crowd the About copy, so they step aside; the character
+   still blinks and follows the pointer. */
+@media (max-width: 1100px) {
+  .sticker {
+    max-width: 150px;
+    padding: 7px 10px 8px;
+    font-size: 9px;
+  }
+  .sticker-note {
+    font-size: 12px;
+  }
+}
+
+@media (max-width: 880px) {
+  .sticker-layer {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sticker {
+    animation: none;
+  }
+  .sticker:hover,
+  .sticker:focus-visible {
+    scale: 1;
+  }
+  .sparkle-layer {
+    display: none;
+  }
+}

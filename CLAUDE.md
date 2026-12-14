@@ -39,7 +39,10 @@ No tests. After changes, verify visually in a browser; headless screenshots need
   (`public/textures/env.hdr` as IBL).
 - Content: `Hero` in `App.tsx` (`COPY`), `src/ui/Resume.tsx` (timeline), `src/ui/Works.tsx`
   (gallery and detail modal).
-- State: `src/store.ts` (zustand).
+- State: `src/store.ts` (zustand). It also carries `gaze`, the viewport-normalised point the
+  character turns toward while a hero sticker is hovered.
+- Life: `src/scene/Eyes.tsx` (blink), `src/scene/Sparkles.tsx` (dust motes),
+  `src/ui/Stickers.tsx` (hero notes) and `src/ui/CursorSparkles.tsx` (pointer trail).
 - The film grain overlay (`NoiseOverlay.tsx`) is present but commented out of `App.tsx`; it read
   as a paper texture over the model. Do not re-enable it without checking the render.
 
@@ -53,8 +56,13 @@ separate eye meshes. It is 0.85 units tall with its base at `y = 0` and faces `+
   height). The scroll value `p` runs from `-1` at the hero through the stops to the works panel.
 - The camera count follows `FOCUS_POINTS` in `src/data/focusPoints.ts`. Keep it in sync with
   `Resume.tsx` entries.
-- There are no eye meshes, so cursor tracking leans the whole head a few degrees. The `eye*`
-  lookup code stays in place and activates if a future model has separate eyes.
+- There are no eye meshes: the eyes are painted into the base colour texture, so there is
+  nothing to rotate. `src/scene/Eyes.tsx` blinks by sweeping a feathered, skin-tinted patch
+  down over each eye; the eye centres and colours live in `src/data/faceAnchors.ts` (measured by
+  raycasting the glb). Re-measure those if the model changes, or the lids land off the eyes.
+  `window.__eyeClose(1)` (DEV only) holds the lids shut for a check.
+- The `eye*` lookup code in `Scene.tsx` stays in place and activates if a future model has
+  separate eye meshes.
 - The original file is optimised with glTF Transform: quantise, WebP textures at 2048 px, no
   simplification, no Draco or meshopt decoder. Result: 37 MB to 1.3 MB. Re-run the command in
   `README.md` if the source model changes.
@@ -66,6 +74,11 @@ separate eye meshes. It is 0.85 units tall with its base at `y = 0` and faces `+
   makes the portrait look blurry; check a screenshot before changing it.
 - `shadows={PCFShadowMap}` on the Canvas; the character casts and receives.
 - `base: './'` in `vite.config.ts`; public assets are joined with `import.meta.env.BASE_URL`.
+- The sticker layer is fixed at `z-index: 11`, above `.content` (10). The hero section is a
+  full-height box that would otherwise swallow the clicks, so the layer keeps
+  `pointer-events: none` and only the buttons opt back in.
+- Stickers hide below 880 px wide (they crowd the About copy), and the pointer trail plus the
+  blink respect `prefers-reduced-motion`.
 
 ## Content
 

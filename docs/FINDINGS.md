@@ -177,7 +177,32 @@ commit:
   `package.json` name is `adamu-portfolio`.
 - Repo renamed to `adamu-portfolio`; `web/public/CNAME` is `adamu.me`.
 
-## 8. Where to pick up next
+## 8. Session log: 2026-12-14, life and interaction pass
+
+The character no longer sits still. Everything below was checked in headless Chrome at 1600x900 and
+390x844 (mobile), with no console errors.
+
+- **Blinking.** The scan has no eye geometry, the eyes are painted into the base colour texture, so
+  `scene/Eyes.tsx` sweeps a feathered, skin-tinted lid patch down each eye instead of rotating a
+  ball. Eye centres, patch sizes and socket tints live in `data/faceAnchors.ts`, measured by
+  raycasting the glb from a head-on camera. Re-measure them if the model is ever replaced, or the
+  lids land off the eyes. `window.__eyeClose(1)` in DEV holds the lids shut for a screenshot.
+- **Why not 3D eyeballs.** The opening is about 0.05 units wide on a nearly flat painted eye. A ball
+  big enough to cover it bulges roughly 15 mm proud of the face and reaches the tinted lens; it read
+  as broken. The swept patch keeps the scan's own look.
+- **Idle motion.** The head adds micro-saccades (small snaps every 1 to 3.5 s) and a slow sway, and
+  the bust breathes at 0.4% scale about the base. The cursor lean is softened to 0.07 / 0.038 rad.
+- **Stickers.** Four taped notes in `ui/Stickers.tsx`, hero only, hidden under 880 px so they never
+  crowd the About copy. Hovering or focusing one writes its centre to `store.gaze` and the head
+  turns toward it; clicking opens the note.
+- **Sparkle.** `scene/Sparkles.tsx` drifts 90 additive motes around the bust so the bloom pass
+  catches them, and `ui/CursorSparkles.tsx` trails four-point star sparks under the pointer on the
+  hero. Both stand down for `prefers-reduced-motion`.
+- **Layer gotcha.** The sticker layer is fixed at `z-index: 11`, above `.content` (10), because the
+  full-height hero box otherwise swallows the clicks. It keeps `pointer-events: none` and only the
+  buttons opt back in.
+
+## 9. Where to pick up next
 
 Nothing is broken; this is polish and content the user still owes or may want.
 
@@ -187,7 +212,11 @@ Nothing is broken; this is polish and content the user still owes or may want.
       no live link yet. Add `link:` in the frontmatter and in `works.ts` when URLs exist.
 - [ ] **Model follow-up.** `sudo3d.glb` at the repo root is the 37 MB original and stays gitignored.
       Re-run the glTF Transform command in `README.md` if it changes. If a future model has eye
-      meshes, the tracking code re-activates by itself.
+      meshes, the tracking code re-activates by itself, but the lid anchors in `data/faceAnchors.ts`
+      need re-measuring.
+- [ ] **Blink feel.** The three timings at the top of `blinkAt()` in `scene/Eyes.tsx` were set from
+      stills, not by watching it run. Check the cadence in a real browser before judging it.
+- [ ] **Sticker copy.** Labels and notes live in `STICKERS` in `ui/Stickers.tsx`; edit there.
 - [x] **Social share image.** `web/public/og.jpg` is a 1200x630 crop of the hero.
 - [ ] **Deploy check.** The GitHub Pages workflow runs on push to `main`. Confirm the first deploy
       succeeds and that the custom domain `adamu.me` is set in the repo settings.

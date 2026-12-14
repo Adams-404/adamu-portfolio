@@ -5,6 +5,8 @@ import * as THREE from 'three'
 import Scene from './scene/Scene'
 import Resume from './ui/Resume'
 import Works from './ui/Works'
+import Stickers from './ui/Stickers'
+import CursorSparkles from './ui/CursorSparkles'
 import LoadingScreen from './ui/LoadingScreen'
 import { useStore } from './store'
 
@@ -152,6 +154,11 @@ export default function App() {
 
       {/* Film grain overlay: disabled (it read as a paper texture over the model) */}
       {/* <NoiseOverlay /> */}
+
+      {/* Stickers: hero-only notes pinned around the character, plus a pointer sparkle. Both
+          fade out with the hero chrome so the résumé and works stay clean. */}
+      <Stickers opacity={heroChromeOpacity} />
+      <CursorSparkles />
 
       {/* Scrollable content */}
       <main className="content">
