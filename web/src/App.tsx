@@ -5,6 +5,7 @@ import * as THREE from 'three'
 import Scene from './scene/Scene'
 import Resume from './ui/Resume'
 import Works from './ui/Works'
+import GithubProjects from './ui/GithubProjects'
 import Stickers from './ui/Stickers'
 import CursorSparkles from './ui/CursorSparkles'
 import LoadingScreen from './ui/LoadingScreen'
@@ -165,6 +166,7 @@ export default function App() {
         <Hero cueOpacity={cueOpacity} />
         <Resume />
         <Works innerRef={worksRef} />
+        <GithubProjects />
       </main>
     </>
   )

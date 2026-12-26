@@ -5,6 +5,7 @@ import { EffectComposer, Bloom, DepthOfField, SMAA } from '@react-three/postproc
 import * as THREE from 'three'
 import Env from './Env'
 import Eyes from './Eyes'
+import FaceStickers from './FaceStickers'
 import Sparkles from './Sparkles'
 import { FOCUS_POINTS } from '../data/focusPoints'
 import { useStore } from '../store'
@@ -468,6 +469,7 @@ function Man2({
         <group ref={body} position={[0, -height * 0.32, 0]}>
           <primitive object={model} />
           <Eyes />
+          <FaceStickers model={model} />
         </group>
       </group>
     </>
